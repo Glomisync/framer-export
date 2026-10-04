@@ -235,7 +235,7 @@ export default function Landing() {
             </Button>
             <Button
               asChild
-              className="cursor-pointer rounded-md bg-ink! text-cream! hover:bg-ink-soft!"
+              className="cursor-pointer rounded-full bg-ink! text-cream! hover:bg-ink-soft!"
             >
               <Link to="/export">Export a site</Link>
             </Button>
@@ -253,7 +253,7 @@ export default function Landing() {
                 A full Framer site exporter
               </span>
 
-              <h1 className="mt-6 font-display text-[clamp(2.75rem,6vw,4.25rem)] font-bold leading-[0.98] tracking-[-0.03em]">
+              <h1 className="mt-6 font-display text-[34px] font-bold leading-[1.02] tracking-[-0.03em] sm:text-[42px] lg:text-[52px]">
                 Take your Framer site with you.
               </h1>
 
@@ -282,7 +282,7 @@ export default function Landing() {
                 <Button
                   asChild
                   size="lg"
-                  className="h-11 cursor-pointer rounded-md bg-ink! px-6 text-cream! hover:bg-ink-soft!"
+                  className="h-11 cursor-pointer rounded-full bg-acid! px-6 font-semibold text-ink! hover:bg-acid/85!"
                 >
                   <Link to="/export">
                     Start your first export
@@ -293,7 +293,7 @@ export default function Landing() {
                   asChild
                   size="lg"
                   variant="outline"
-                  className="h-11 cursor-pointer rounded-md border-ink/25! bg-transparent! px-6 text-ink! hover:bg-ink/5!"
+                  className="h-11 cursor-pointer rounded-lg border-ink/10! bg-cream! px-6 text-ink! hover:bg-ink/5!"
                 >
                   <a href="#included">See what's included</a>
                 </Button>
@@ -325,11 +325,11 @@ export default function Landing() {
                 </span>
               </div>
 
-              <div className="overflow-hidden rounded-[20px] bg-sand">
+              <div className="overflow-hidden rounded-[12px] bg-sand">
                 <img
                   src="/design/hero.jpg"
                   alt="A published Framer site gathered into a single archive"
-                  className="block aspect-[667/577] w-full object-cover"
+                  className="block h-[420px] w-full object-cover"
                 />
               </div>
             </motion.div>
@@ -392,10 +392,12 @@ export default function Landing() {
                 <motion.div
                   key={label}
                   {...fadeUp}
-                  className="flex flex-col items-center gap-2.5 rounded-lg border border-ink/10 bg-cream px-4 py-7 text-center"
+                  className="flex flex-col items-center gap-3"
                 >
-                  <Icon className="size-5 text-ink" strokeWidth={1.5} />
-                  <span className="text-sm font-medium">{label}</span>
+                  <span className="flex size-11 items-center justify-center rounded-full bg-ink text-cream">
+                    <Icon className="size-5" strokeWidth={1.5} />
+                  </span>
+                  <span className="text-sm font-medium text-ink/70">{label}</span>
                 </motion.div>
               ))}
             </div>
@@ -408,7 +410,7 @@ export default function Landing() {
             <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
               Proof of impact
             </p>
-            <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+            <h2 className="mt-4 font-display text-[28px] font-bold leading-[1.08] tracking-[-0.02em] sm:text-[36px] lg:text-[42px]">
               Results that speak for themselves.
             </h2>
             <p className="mt-5 text-lg leading-relaxed text-ink/70">
@@ -423,11 +425,11 @@ export default function Landing() {
                 {...fadeUp}
                 className="rounded-xl border border-ink/12 bg-paper p-7"
               >
-                <p className="font-display text-5xl font-bold tracking-[-0.03em]">
+                <p className="font-display text-[42px] font-bold leading-none tracking-[-0.03em]">
                   {stat.value}
                 </p>
                 <p className="mt-3 text-sm font-semibold">{stat.label}</p>
-                <p className="mt-2 text-sm leading-relaxed text-ink/65">
+                <p className="mt-2 text-[15px] leading-[1.55] text-ink/65">
                   {stat.body}
                 </p>
               </motion.div>
@@ -442,7 +444,7 @@ export default function Landing() {
               <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
                 Comparison
               </p>
-              <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+              <h2 className="mt-4 font-display text-[28px] font-bold leading-[1.08] tracking-[-0.02em] sm:text-[36px] lg:text-[42px]">
                 Stop saving pages one at a time.
               </h2>
               <p className="mt-5 text-lg leading-relaxed text-ink/70">
@@ -500,7 +502,7 @@ export default function Landing() {
             <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
               Everything included
             </p>
-            <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+            <h2 className="mt-4 font-display text-[28px] font-bold leading-[1.08] tracking-[-0.02em] sm:text-[36px] lg:text-[42px]">
               Everything you need to take your site with you.
             </h2>
             <p className="mt-5 text-lg leading-relaxed text-ink/70">
@@ -519,7 +521,7 @@ export default function Landing() {
                 <h3 className="font-display text-lg font-semibold tracking-tight">
                   {feature.title}
                 </h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-ink/65">
+                <p className="mt-2.5 text-[15px] leading-[1.55] text-ink/65">
                   {feature.body}
                 </p>
               </motion.div>
@@ -534,7 +536,7 @@ export default function Landing() {
               <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
                 How it works
               </p>
-              <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+              <h2 className="mt-4 font-display text-[28px] font-bold leading-[1.08] tracking-[-0.02em] sm:text-[36px] lg:text-[42px]">
                 Deep crawl. One archive. Minutes.
               </h2>
             </motion.div>
@@ -552,7 +554,7 @@ export default function Landing() {
                   <h3 className="mt-5 font-display text-lg font-semibold tracking-tight">
                     {step.title}
                   </h3>
-                  <p className="mt-2.5 text-sm leading-relaxed text-ink/65">
+                  <p className="mt-2.5 text-[15px] leading-[1.55] text-ink/65">
                     {step.body}
                   </p>
                 </motion.div>
@@ -568,7 +570,7 @@ export default function Landing() {
               <p className="text-sm font-medium uppercase tracking-[0.14em] text-cream/50">
                 The Framer Export difference
               </p>
-              <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+              <h2 className="mt-4 font-display text-[28px] font-bold leading-[1.08] tracking-[-0.02em] sm:text-[36px] lg:text-[42px]">
                 Built for leaving, not staying.
               </h2>
               <p className="mt-5 text-lg leading-relaxed text-cream/70">
@@ -612,7 +614,7 @@ export default function Landing() {
               <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
                 Pricing
               </p>
-              <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+              <h2 className="mt-4 font-display text-[28px] font-bold leading-[1.08] tracking-[-0.02em] sm:text-[36px] lg:text-[42px]">
                 One export. One view. Nothing hidden.
               </h2>
             </motion.div>
@@ -638,7 +640,7 @@ export default function Landing() {
                       </span>
                     )}
                   </div>
-                  <p className="mt-4 font-display text-4xl font-bold tracking-[-0.02em]">
+                  <p className="mt-4 font-display text-[42px] font-bold leading-none tracking-[-0.02em]">
                     {plan.price}
                   </p>
                   <p className="mt-2 text-sm text-ink/65">{plan.note}</p>
@@ -654,8 +656,8 @@ export default function Landing() {
                     asChild
                     className={
                       plan.featured
-                        ? "mt-8 w-full cursor-pointer rounded-md bg-ink! text-cream! hover:bg-ink-soft!"
-                        : "mt-8 w-full cursor-pointer rounded-md border-ink/25! bg-transparent! text-ink! hover:bg-ink/5!"
+                        ? "mt-8 w-full cursor-pointer rounded-full bg-ink! text-cream! hover:bg-ink-soft!"
+                        : "mt-8 w-full cursor-pointer rounded-lg border-ink/10! bg-cream! text-ink! hover:bg-ink/5!"
                     }
                     variant={plan.featured ? "default" : "outline"}
                   >
@@ -671,7 +673,7 @@ export default function Landing() {
         <section className="bg-ink text-cream">
           <div className="mx-auto w-full max-w-6xl px-6 py-24 text-center">
             <motion.div {...fadeUp} className="mx-auto max-w-2xl">
-              <h2 className="font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+              <h2 className="font-display text-[28px] font-bold leading-[1.08] tracking-[-0.02em] sm:text-[36px] lg:text-[42px]">
                 Make your Framer site portable.
               </h2>
               <p className="mt-5 text-lg leading-relaxed text-cream/70">
@@ -681,7 +683,7 @@ export default function Landing() {
               <Button
                 asChild
                 size="lg"
-                className="mt-9 h-12 cursor-pointer rounded-md bg-acid! px-8 font-semibold text-ink! hover:bg-acid/85!"
+                className="mt-9 h-12 cursor-pointer rounded-full bg-acid! px-8 font-semibold text-ink! hover:bg-acid/85!"
               >
                 <Link to="/export">
                   Export your site
