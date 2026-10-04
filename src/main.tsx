@@ -20,6 +20,9 @@ const Landing = lazy(() => import("./pages/Landing.tsx"));
 const AuthPage = lazy(() => import("./pages/Auth.tsx"));
 const Export = lazy(() => import("./pages/Export.tsx"));
 const ExportDetail = lazy(() => import("./pages/ExportDetail.tsx"));
+const Terms = lazy(() => import("./pages/Terms.tsx"));
+const Privacy = lazy(() => import("./pages/Privacy.tsx"));
+const Contact = lazy(() => import("./pages/Contact.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 // Simple loading fallback for route transitions
@@ -175,6 +178,9 @@ async function bootstrap() {
                   </RequireAuth>
                 }
               />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/contact" element={<Contact />} />
               <Route path="/dashboard" element={<Navigate to="/export" replace />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

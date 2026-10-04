@@ -716,6 +716,15 @@ export default function Landing() {
             <a href="#pricing" className="hover:text-ink">
               Pricing
             </a>
+            <Link to="/terms" className="hover:text-ink">
+              Terms
+            </Link>
+            <Link to="/privacy" className="hover:text-ink">
+              Privacy
+            </Link>
+            <Link to="/contact" className="hover:text-ink">
+              Contact
+            </Link>
             <Link to="/auth" className="hover:text-ink">
               Sign in
             </Link>
