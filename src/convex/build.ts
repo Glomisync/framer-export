@@ -32,7 +32,37 @@ const ASSET_EXTENSIONS = new Set([
   "pdf",
 ]);
 
+// Published Framer sites keep their markup on the site origin but serve every
+// stylesheet, script, image, and font from Framer's own CDNs. Cross-origin
+// assets are only pulled from these hosts, never from arbitrary links.
+const ASSET_HOST_SUFFIXES = [
+  "framerusercontent.com",
+  "framer.com",
+  "fonts.gstatic.com",
+  "fonts.googleapis.com",
+];
+
 // ---- Helpers -------------------------------------------------------------
+
+/** Decode the handful of HTML entities that appear inside attribute values. */
+function decodeEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&#0?38;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
+
+/** Whether an asset may be fetched: the site itself or a known Framer CDN. */
+function isAllowedAssetHost(url: URL, siteOrigin: string): boolean {
+  if (url.origin === siteOrigin) return true;
+  const host = url.hostname.toLowerCase();
+  return ASSET_HOST_SUFFIXES.some(
+    (suffix) => host === suffix || host.endsWith(`.${suffix}`),
+  );
+}
 
 /** Fetch with a timeout so a slow host cannot stall the whole export. */
 async function fetchWithTimeout(url: string): Promise<Response> {
@@ -55,7 +85,7 @@ function collectReferences(html: string, base: URL): URL[] {
   const attrPattern = /(?:href|src)\s*=\s*["']([^"']+)["']/gi;
   let match: RegExpExecArray | null;
   while ((match = attrPattern.exec(html)) !== null) {
-    const value = match[1].trim();
+    const value = decodeEntities(match[1].trim());
     if (
       !value ||
       value.startsWith("data:") ||
@@ -64,6 +94,33 @@ function collectReferences(html: string, base: URL): URL[] {
       value.startsWith("mailto:") ||
       value.startsWith("tel:") ||
       value.startsWith("javascript:")
+    ) {
+      continue;
+    }
+    try {
+      const resolved = new URL(value, base);
+      if (resolved.protocol === "http:" || resolved.protocol === "https:") {
+        found.push(resolved);
+      }
+    } catch {
+      // Ignore values that are not valid URLs.
+    }
+  }
+  return found;
+}
+
+/** Every `url(...)` reference found in a stylesheet, resolved against it. */
+function collectCssUrls(css: string, base: URL): URL[] {
+  const found: URL[] = [];
+  const pattern = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(css)) !== null) {
+    const value = match[2].trim();
+    if (
+      !value ||
+      value.startsWith("data:") ||
+      value.startsWith("blob:") ||
+      value.startsWith("#")
     ) {
       continue;
     }
@@ -96,11 +153,81 @@ function archivePathForPage(url: URL): string {
   return `${path}/index.html`;
 }
 
-/** Turn an asset URL into a stable path inside the archive. */
+/** Turn an asset URL into a stable path inside the archive, grouped by host. */
 function archivePathForAsset(url: URL): string {
+  const host = url.hostname.toLowerCase();
   const path = url.pathname.replace(/^\/+/, "");
-  if (!path) return "assets/asset";
-  return `assets/${path}`;
+  if (!path) return `assets/${host}/asset`;
+  return `assets/${host}/${path}`;
+}
+
+/** A path from one archive file to another, e.g. `work/index.html` → `assets/x.png`. */
+function relativeArchivePath(fromFile: string, toFile: string): string {
+  const fromParts = fromFile.split("/");
+  fromParts.pop();
+  const toParts = toFile.split("/");
+  let shared = 0;
+  while (
+    shared < fromParts.length &&
+    shared < toParts.length &&
+    fromParts[shared] === toParts[shared]
+  ) {
+    shared += 1;
+  }
+  const ups = fromParts.length - shared;
+  const rel = [
+    ...Array.from({ length: ups }, () => ".."),
+    ...toParts.slice(shared),
+  ].join("/");
+  return rel || toFile;
+}
+
+/**
+ * Point a page's `href`/`src` attributes and inline `url(...)` styles at the
+ * files we actually captured, so the archive renders without the live CDN.
+ * References we did not download are left exactly as they were.
+ */
+function rewriteAssetUrls(
+  html: string,
+  pageUrl: URL,
+  pagePath: string,
+  capturedByUrl: Map<string, string>,
+): string {
+  const localFor = (raw: string): string | null => {
+    const value = decodeEntities(raw.trim());
+    if (
+      !value ||
+      value.startsWith("data:") ||
+      value.startsWith("blob:") ||
+      value.startsWith("#")
+    ) {
+      return null;
+    }
+    let resolved: URL;
+    try {
+      resolved = new URL(value, pageUrl);
+    } catch {
+      return null;
+    }
+    const local = capturedByUrl.get(resolved.toString());
+    return local ? relativeArchivePath(pagePath, local) : null;
+  };
+
+  let out = html.replace(
+    /((?:href|src)\s*=\s*["'])([^"']+)(["'])/gi,
+    (match, pre: string, value: string, post: string) => {
+      const local = localFor(value);
+      return local === null ? match : `${pre}${local}${post}`;
+    },
+  );
+  out = out.replace(
+    /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi,
+    (match, quote: string, value: string) => {
+      const local = localFor(value);
+      return local === null ? match : `url(${quote}${local}${quote})`;
+    },
+  );
+  return out;
 }
 
 /** Human-readable byte size, e.g. "2.4 MB". */
@@ -131,6 +258,7 @@ export const buildExport = internalAction({
 
       const files: Record<string, Uint8Array> = {};
       const pageList: string[] = [];
+      const pageUrls = new Map<string, URL>();
       const pendingAssets = new Map<string, string>();
       let totalBytes = 0;
 
@@ -167,17 +295,27 @@ export const buildExport = internalAction({
         if (!files[archivePath]) {
           files[archivePath] = bytes;
           pageList.push(archivePath);
+          pageUrls.set(archivePath, pageUrl);
           totalBytes += bytes.byteLength;
         }
 
-        for (const ref of collectReferences(html, pageUrl)) {
-          if (ref.origin !== origin) continue;
+        const assetRefs = [
+          ...collectReferences(html, pageUrl),
+          // Framer declares fonts and background images inside inline styles.
+          ...collectCssUrls(html, pageUrl),
+        ];
+
+        for (const ref of assetRefs) {
           const ext = extensionOf(ref);
           if (ext === "" || ext === "html" || ext === "htm") {
+            // Only walk pages that live on the same site.
+            if (ref.origin !== origin) continue;
             if (queue.length + pageList.length < MAX_PAGES * 3) {
               queue.push(ref);
             }
           } else if (ASSET_EXTENSIONS.has(ext)) {
+            // Assets may live on Framer's CDNs, so an origin check is not enough.
+            if (!isAllowedAssetHost(ref, origin)) continue;
             if (pendingAssets.size < MAX_ASSETS) {
               const assetPath = archivePathForAsset(ref);
               if (!pendingAssets.has(assetPath) && !files[assetPath]) {
@@ -188,25 +326,74 @@ export const buildExport = internalAction({
         }
       }
 
-      // 2. Fetch every discovered asset.
-      for (const [assetPath, sourceUrl] of pendingAssets.entries()) {
-        if (files[assetPath]) continue;
+      // 2. Fetch every discovered asset. Stylesheets are scanned for the fonts
+      //    and images they reference, which are added to the queue as we go.
+      const assetQueue = [...pendingAssets.entries()].map(
+        ([archivePath, sourceUrl]) => ({ archivePath, sourceUrl }),
+      );
+      const seenAssetPaths = new Set(assetQueue.map((a) => a.archivePath));
+
+      for (let i = 0; i < assetQueue.length; i++) {
         if (totalBytes >= MAX_TOTAL_BYTES) break;
+        if (i >= MAX_ASSETS) break;
+        const { archivePath, sourceUrl } = assetQueue[i];
+        if (files[archivePath]) continue;
         try {
           const response = await fetchWithTimeout(sourceUrl);
           if (!response.ok) continue;
           const buffer = await response.arrayBuffer();
           if (buffer.byteLength > MAX_FILE_BYTES) continue;
           const bytes = new Uint8Array(buffer);
-          files[assetPath] = bytes;
+          files[archivePath] = bytes;
           totalBytes += bytes.byteLength;
+
+          // Follow references inside CSS (fonts, background images, ...).
+          if (sourceUrl.split("?")[0].endsWith(".css")) {
+            const css = new TextDecoder().decode(bytes);
+            for (const ref of collectCssUrls(css, new URL(sourceUrl))) {
+              const ext = extensionOf(ref);
+              if (!ASSET_EXTENSIONS.has(ext)) continue;
+              if (!isAllowedAssetHost(ref, origin)) continue;
+              const nextPath = archivePathForAsset(ref);
+              if (seenAssetPaths.has(nextPath) || files[nextPath]) continue;
+              seenAssetPaths.add(nextPath);
+              assetQueue.push({ archivePath: nextPath, sourceUrl: ref.toString() });
+            }
+          }
         } catch {
           // A single unavailable asset should not fail the whole export.
         }
       }
 
-      const writtenAssets = [...pendingAssets.keys()].filter(
-        (path) => files[path] !== undefined,
+      const writtenAssets = assetQueue
+        .map((a) => a.archivePath)
+        .filter((path) => files[path] !== undefined);
+
+      // 3. Point each page at the files we captured so the archive is portable.
+      const capturedByUrl = new Map<string, string>();
+      for (const asset of assetQueue) {
+        if (files[asset.archivePath]) {
+          capturedByUrl.set(asset.sourceUrl, asset.archivePath);
+        }
+      }
+      const decoder = new TextDecoder();
+      for (const pagePath of pageList) {
+        const pageUrl = pageUrls.get(pagePath);
+        if (!pageUrl) continue;
+        const original = decoder.decode(files[pagePath]);
+        const rewritten = rewriteAssetUrls(
+          original,
+          pageUrl,
+          pagePath,
+          capturedByUrl,
+        );
+        files[pagePath] = encoder.encode(rewritten);
+      }
+
+      // Rewriting can shave a few bytes off the pages; recount for an exact size.
+      totalBytes = Object.values(files).reduce(
+        (sum, bytes) => sum + bytes.byteLength,
+        0,
       );
 
       if (pageList.length === 0) {
@@ -215,7 +402,7 @@ export const buildExport = internalAction({
         );
       }
 
-      // 3. Pack everything into a ZIP.
+      // 4. Pack everything into a ZIP.
       const zipped = zipSync(files, { level: 6 });
       const blob = new Blob([zipped], { type: "application/zip" });
       const storageId = await ctx.storage.store(blob);
