@@ -6,13 +6,20 @@ import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
 import React, { StrictMode, useEffect, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router";
 import "./index.css";
 
 // Lazy load route components for better code splitting
 const Landing = lazy(() => import("./pages/Landing.tsx"));
 const AuthPage = lazy(() => import("./pages/Auth.tsx"));
-const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
+const Export = lazy(() => import("./pages/Export.tsx"));
+const ExportDetail = lazy(() => import("./pages/ExportDetail.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 // Simple loading fallback for route transitions
@@ -122,16 +129,31 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/" element={<Landing />} />
               <Route
                 path="/auth"
-                element={<AuthPage redirectAfterAuth="/dashboard" />}
+                element={<AuthPage redirectAfterAuth="/export" />}
               />
               <Route
-                path="/dashboard"
+                path="/export"
                 element={
-                  <RequireAuth>
-                    <Dashboard />
+                  <RequireAuth
+                    title="Sign in to export a Framer site"
+                    description="Your exports and their downloads live here."
+                  >
+                    <Export />
                   </RequireAuth>
                 }
               />
+              <Route
+                path="/export/:exportId"
+                element={
+                  <RequireAuth
+                    title="Sign in to view this export"
+                    description="Export details and downloads are private to your account."
+                  >
+                    <ExportDetail />
+                  </RequireAuth>
+                }
+              />
+              <Route path="/dashboard" element={<Navigate to="/export" replace />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

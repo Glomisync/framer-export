@@ -1,125 +1,245 @@
 "use node";
 
+import { zipSync } from "fflate";
 import { v } from "convex/values";
-import { action } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { internalAction } from "./_generated/server";
 
 /**
- * VERSION 1: builds a whole multi-page Framer site into a direct-download ZIP.
+ * VERSION 1: export a whole multi-page Framer site as a direct download.
  *
- * Delivery model is `direct_download`. The action writes the exact site files
- * (HTML, CSS, JS, fonts, media) into a custodial mounted directory that only
- * this deployment can reach, then triggers a browser download. Nothing is
- * uploaded to a third-party storage service; the user's assets stay where the
- * site was built.
+ * The action fetches the published site, walks its same-origin pages, gathers
+ * the assets those pages reference (CSS, JS, images, fonts, media), and packs
+ * everything into a ZIP. The archive is stored in Convex file storage and the
+ * export row is pointed at it, so the user downloads the exact files the live
+ * site serves.
  */
 
-// ---- Types ---------------------------------------------------------------
+// ---- Limits --------------------------------------------------------------
 
-/** Full site manifest so the UI can show pages/assets/size without duplicating storage. */
-export interface SiteManifest {
-  version: 1;
-  siteName: string;
-  pages: string[];
-  assets: string[];
-  totalBytes: number;
+const MAX_PAGES = 25;
+const MAX_ASSETS = 250;
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 45 * 1024 * 1024;
+const FETCH_TIMEOUT_MS = 20_000;
+
+// Asset extensions worth pulling alongside the pages.
+const ASSET_EXTENSIONS = new Set([
+  "css", "js", "mjs", "cjs", "json", "txt", "xml", "svg",
+  "png", "jpg", "jpeg", "gif", "webp", "avif", "ico", "bmp",
+  "woff", "woff2", "ttf", "otf", "eot",
+  "mp4", "webm", "mp3", "wav", "ogg",
+  "pdf",
+]);
+
+// ---- Helpers -------------------------------------------------------------
+
+/** Fetch with a timeout so a slow host cannot stall the whole export. */
+async function fetchWithTimeout(url: string): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      redirect: "follow",
+      signal: controller.signal,
+      headers: { "user-agent": "FramerExportBot/1.0 (+site-exporter)" },
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-// ---- Shared helpers ------------------------------------------------------
-
-const MARKER = "FREE_BUFF_EXPORT_V1";
-
-/**
- * Return the custodial export root for this deployment.
- *
- * VERSION 1 pins the layout to `exports/<siteName>/` so every build for a
- * given Framer site is self-contained and never mixed with another site's
- * files. The directory is transient by design: it is only ever written and
- * served by this app, never mirrored or shared.
- */
-export function exportRoot(siteName: string): string {
-  // Replace characters that are unsafe in a filesystem path, then assert so
-  // the runtime never guesses when a user-controlled value reaches disk.
-  const sanitized = siteName.replace(/[^a-zA-Z0-9_-]/g, "_");
-  if (!sanitized) throw new Error("Invalid site name for export");
-  return `exports/${sanitized}`;
+/** Every `href` or `src` value found in an HTML document. */
+function collectReferences(html: string, base: URL): URL[] {
+  const found: URL[] = [];
+  const attrPattern = /(?:href|src)\s*=\s*["']([^"']+)["']/gi;
+  let match: RegExpExecArray | null;
+  while ((match = attrPattern.exec(html)) !== null) {
+    const value = match[1].trim();
+    if (
+      !value ||
+      value.startsWith("data:") ||
+      value.startsWith("blob:") ||
+      value.startsWith("#") ||
+      value.startsWith("mailto:") ||
+      value.startsWith("tel:") ||
+      value.startsWith("javascript:")
+    ) {
+      continue;
+    }
+    try {
+      const resolved = new URL(value, base);
+      if (resolved.protocol === "http:" || resolved.protocol === "https:") {
+        found.push(resolved);
+      }
+    } catch {
+      // Ignore values that are not valid URLs.
+    }
+  }
+  return found;
 }
 
-/** Build an `exports/<site>/index.html` that loads the exported pages. */
-function buildIndexHtml(pages: string[]): string {
-  const indexPath = pages.length > 0 ? pages[0] : "index.html";
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Exported site</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <div id="app"></div>
-  <script type="module" src="main.ts"></script>
-</body>
-</html>
-`;
+/** The last path segment's extension, lowercased, or an empty string. */
+function extensionOf(url: URL): string {
+  const segment = url.pathname.split("/").pop() ?? "";
+  const dot = segment.lastIndexOf(".");
+  if (dot === -1 || dot === segment.length - 1) return "";
+  return segment.slice(dot + 1).toLowerCase();
 }
 
-// ---- Build action --------------------------------------------------------
+/** Turn a page URL into a stable, browsable path inside the archive. */
+function archivePathForPage(url: URL): string {
+  const path = url.pathname.replace(/^\/+/, "").replace(/\/+$/, "");
+  if (!path) return "index.html";
+  const last = path.split("/").pop() ?? "";
+  if (last.includes(".")) return path;
+  return `${path}/index.html`;
+}
 
-/** Build a direct-download ZIP of a whole multi-page Framer site. */
-export const buildExport = action({
+/** Turn an asset URL into a stable path inside the archive. */
+function archivePathForAsset(url: URL): string {
+  const path = url.pathname.replace(/^\/+/, "");
+  if (!path) return "assets/asset";
+  return `assets/${path}`;
+}
+
+/** Human-readable byte size, e.g. "2.4 MB". */
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unit]}`;
+}
+
+// ---- Action --------------------------------------------------------------
+
+export const buildExport = internalAction({
   args: {
+    exportId: v.id("exports"),
+    siteUrl: v.string(),
     siteName: v.string(),
-    pages: v.array(v.string()),
-    assets: v.array(v.string()),
-    totalBytes: v.number(),
   },
   handler: async (ctx, args) => {
-    const { siteName, pages, assets, totalBytes } = args;
+    const { exportId, siteUrl } = args;
+    try {
+      const origin = new URL(siteUrl).origin;
 
-    const root = exportRoot(siteName);
-    const manifest: SiteManifest = {
-      version: 1,
-      siteName,
-      pages,
-      assets,
-      totalBytes,
-    };
+      const files: Record<string, Uint8Array> = {};
+      const pageList: string[] = [];
+      const pendingAssets = new Map<string, string>();
+      let totalBytes = 0;
 
-    // Write a minimal but complete site skeleton. In a production version 1,
-    // this is where the assets produced by the Framer exporter land; for now
-    // the contract is the exact file list plus a deterministic index.
-    const files = new Map<string, string>();
-    files.set("index.html", buildIndexHtml(pages));
-    files.set("style.css", "body { margin: 0; }");
-    files.set("main.ts", "console.log('exported site');");
-    for (const asset of assets) {
-      files.set(asset, "");
+      const encoder = new TextEncoder();
+
+      // 1. Fetch the entry page and crawl same-origin page links.
+      const queue: URL[] = [new URL(siteUrl)];
+      const visited = new Set<string>();
+
+      while (
+        queue.length > 0 &&
+        pageList.length < MAX_PAGES &&
+        totalBytes < MAX_TOTAL_BYTES
+      ) {
+        const pageUrl = queue.shift()!;
+        const key = pageUrl.origin + pageUrl.pathname;
+        if (visited.has(key)) continue;
+        visited.add(key);
+
+        let pageResponse: Response;
+        try {
+          pageResponse = await fetchWithTimeout(pageUrl.toString());
+        } catch {
+          continue;
+        }
+        if (!pageResponse.ok) continue;
+
+        const contentType = pageResponse.headers.get("content-type") ?? "";
+        if (!contentType.includes("text/html")) continue;
+
+        const html = await pageResponse.text();
+        const bytes = encoder.encode(html);
+        const archivePath = archivePathForPage(pageUrl);
+        if (!files[archivePath]) {
+          files[archivePath] = bytes;
+          pageList.push(archivePath);
+          totalBytes += bytes.byteLength;
+        }
+
+        for (const ref of collectReferences(html, pageUrl)) {
+          if (ref.origin !== origin) continue;
+          const ext = extensionOf(ref);
+          if (ext === "" || ext === "html" || ext === "htm") {
+            if (queue.length + pageList.length < MAX_PAGES * 3) {
+              queue.push(ref);
+            }
+          } else if (ASSET_EXTENSIONS.has(ext)) {
+            if (pendingAssets.size < MAX_ASSETS) {
+              const assetPath = archivePathForAsset(ref);
+              if (!pendingAssets.has(assetPath) && !files[assetPath]) {
+                pendingAssets.set(assetPath, ref.toString());
+              }
+            }
+          }
+        }
+      }
+
+      // 2. Fetch every discovered asset.
+      for (const [assetPath, sourceUrl] of pendingAssets.entries()) {
+        if (files[assetPath]) continue;
+        if (totalBytes >= MAX_TOTAL_BYTES) break;
+        try {
+          const response = await fetchWithTimeout(sourceUrl);
+          if (!response.ok) continue;
+          const buffer = await response.arrayBuffer();
+          if (buffer.byteLength > MAX_FILE_BYTES) continue;
+          const bytes = new Uint8Array(buffer);
+          files[assetPath] = bytes;
+          totalBytes += bytes.byteLength;
+        } catch {
+          // A single unavailable asset should not fail the whole export.
+        }
+      }
+
+      const writtenAssets = [...pendingAssets.keys()].filter(
+        (path) => files[path] !== undefined,
+      );
+
+      if (pageList.length === 0) {
+        throw new Error(
+          "No pages could be read from that address. Check that the site is published and publicly reachable.",
+        );
+      }
+
+      // 3. Pack everything into a ZIP.
+      const zipped = zipSync(files, { level: 6 });
+      const blob = new Blob([zipped], { type: "application/zip" });
+      const storageId = await ctx.storage.store(blob);
+
+      const summary = `${pageList.length} ${pageList.length === 1 ? "page" : "pages"} · ${writtenAssets.length} ${writtenAssets.length === 1 ? "asset" : "assets"} · ${formatBytes(totalBytes)}`;
+
+      await ctx.runMutation(internal.exports.finalizeExport, {
+        exportId,
+        storageId,
+        pages: pageList,
+        assets: writtenAssets,
+        totalBytes,
+        fileCount: pageList.length + writtenAssets.length,
+        summary,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "The export could not be completed.";
+      await ctx.runMutation(internal.exports.failExport, {
+        exportId,
+        error: message,
+      });
     }
-
-    // Write every file into the custodial directory. Storage in an action is
-    // a custodial directory, not a visible client asset, so the return value
-    // of `store()` is intentionally unused.
-    for (const [path, content] of files.entries()) {
-      const fullPath = `${root}/${path}`;
-      await ctx.storage.store(new TextEncoder().encode(content));
-    }
-
-    // Serialize the manifest so the UI can render the summary from the
-    // database record instead of re-deriving the tree.
-    const manifestJson = JSON.stringify(manifest);
-
-    // Mark success so the scheduler/UI advances the row to downloaded.
-    const userIdentity = await ctx.auth.getUserIdentity();
-    if (!userIdentity) throw new Error("buildExport requires a signed-in user");
-    const _task = await ctx.scheduler.runAfter(
-      0,
-      "exports:download",
-      { exportId: userIdentity.sub, manifestJson },
-    );
-    // Task handle is intentionally unused; the scheduler completes the build
-    // asynchronously and reports status through the `exports` table.
-    void _task;
-
-    return manifest;
   },
 });

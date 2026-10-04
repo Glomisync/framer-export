@@ -32,31 +32,37 @@ const schema = defineSchema(
       role: v.optional(roleValidator), // role of the user. do not remove
     }).index("email", ["email"]), // index for the email. do not remove or modify
 
-    // one row per completed site export.
+    // one row per exported Framer site.
     // VERSION 1: whole multi-page Framer sites, exported by Framer users only.
     exports: defineTable({
-      // The source Framer site this export was built from.
+      // The signed-in user who requested the export.
+      userId: v.optional(v.string()),
+      // The published Framer site URL that was exported.
+      siteUrl: v.string(),
+      // A human-friendly name for the site, derived from the URL.
       siteName: v.string(),
-      // How the site is delivered to the user after export.
-      // "direct_download" writes the exact site files to a custodial mounted
-      // directory and triggers a browser download.
-      delivery: v.literal("direct_download"),
-      // Human-readable summary: pages, assets, total size, build time.
-      summary: v.string(),
-      // Free-form status text updated through the progress pipeline.
+      // queued | building | ready | failed | downloaded
       status: v.string(),
-      // Raw asset manifest: relative paths -> content hashes -> sizes.
-      assetManifest: v.string(),
+      // Human-readable summary: pages, assets, total size.
+      summary: v.string(),
+      // Populated when a build fails so the UI can explain what went wrong.
+      error: v.optional(v.string()),
+      // JSON-encoded file lists so the UI can show exact pages and assets.
+      pages: v.string(),
+      assets: v.string(),
+      // Total bytes across every file in the archive.
+      totalBytes: v.number(),
+      // Number of files in the archive.
+      fileCount: v.number(),
+      // The generated ZIP in Convex file storage, ready to download.
+      storageId: v.optional(v.id("_storage")),
       // When the export was created.
       createdAt: v.number(),
       // When the download was served.
       downloadedAt: v.optional(v.number()),
     })
-
-    // tableName: defineTable({
-    //   ...
-    //   // table fields
-    // }).index("by_field", ["field"])
+      .index("by_user", ["userId"])
+      .index("by_createdAt", ["createdAt"]),
   },
   {
     schemaValidation: false,
