@@ -77,6 +77,8 @@ export const finalizeExport = internalMutation({
     assets: v.array(v.string()),
     totalBytes: v.number(),
     fileCount: v.number(),
+    referenceCount: v.number(),
+    unresolvedCount: v.number(),
     summary: v.string(),
   },
   handler: async (ctx, args) => {
@@ -87,6 +89,8 @@ export const finalizeExport = internalMutation({
       assets: JSON.stringify(args.assets),
       totalBytes: args.totalBytes,
       fileCount: args.fileCount,
+      referenceCount: args.referenceCount,
+      unresolvedCount: args.unresolvedCount,
       storageId: args.storageId,
       error: undefined,
     });

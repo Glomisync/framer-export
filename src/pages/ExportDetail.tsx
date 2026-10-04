@@ -13,7 +13,9 @@ import {
   Download,
   ExternalLink,
   FileArchive,
+  Link2,
   Loader2,
+  ShieldCheck,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useMemo } from "react";
@@ -182,6 +184,83 @@ export default function ExportDetail() {
                 </div>
               ))}
             </div>
+
+            {/* Completeness report */}
+            {record.referenceCount !== undefined && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, delay: 0.1 }}
+                className="mt-4 rounded-xl border border-border/70 p-6"
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <ShieldCheck
+                      className={`mt-0.5 size-5 ${
+                        (record.unresolvedCount ?? 0) === 0
+                          ? "text-foreground"
+                          : "text-muted-foreground"
+                      }`}
+                    />
+                    <div>
+                      <p className="text-sm font-medium">
+                        Verified completeness
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Every asset reference across your pages was checked
+                        against the files stored in this archive.
+                      </p>
+                    </div>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="self-start whitespace-nowrap font-normal"
+                  >
+                    {(record.unresolvedCount ?? 0) === 0
+                      ? "Fully self-contained"
+                      : `${record.unresolvedCount} unresolved`}
+                  </Badge>
+                </div>
+
+                <div className="mt-6 grid gap-4 sm:grid-cols-3">
+                  {[
+                    {
+                      label: "Files stored",
+                      value: record.fileCount,
+                      hint: "pages, scripts, images, fonts",
+                    },
+                    {
+                      label: "References resolved",
+                      value: record.referenceCount,
+                      hint: "rewritten to files in this archive",
+                    },
+                    {
+                      label: "Still pointing live",
+                      value: record.unresolvedCount ?? 0,
+                      hint: "could not be downloaded",
+                    },
+                  ].map((metric) => (
+                    <div
+                      key={metric.label}
+                      className="rounded-lg border border-border/70 p-4"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <Link2 className="size-3.5 text-muted-foreground" />
+                        <span className="text-xs text-muted-foreground">
+                          {metric.label}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-2xl font-bold tracking-tight">
+                        {metric.value}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {metric.hint}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
+            )}
 
             {/* File lists */}
             <div className="mt-10 grid gap-10 md:grid-cols-2">

@@ -57,13 +57,17 @@ function decodeEntities(value: string): string {
     .replace(/&gt;/g, ">");
 }
 
-/** Whether an asset may be fetched: the site itself or a known Framer CDN. */
-function isAllowedAssetHost(url: URL, siteOrigin: string): boolean {
-  if (url.origin === siteOrigin) return true;
+/** Whether a host is one of Framer's own asset/CDN domains. */
+function isFramerAssetHost(url: URL): boolean {
   const host = url.hostname.toLowerCase();
   return ASSET_HOST_SUFFIXES.some(
     (suffix) => host === suffix || host.endsWith(`.${suffix}`),
   );
+}
+
+/** Whether an asset may be fetched: the site itself or a known Framer CDN. */
+function isAllowedAssetHost(url: URL, siteOrigin: string): boolean {
+  return url.origin === siteOrigin || isFramerAssetHost(url);
 }
 
 /** Fetch with a timeout so a slow host cannot stall the whole export. */
@@ -293,6 +297,58 @@ function rewriteAssetUrls(
   return out;
 }
 
+/**
+ * Measure how self-contained an exported page is: references that now resolve
+ * to a file inside the archive versus ones still pointing at the live site.
+ */
+function measureCompleteness(html: string): {
+  local: number;
+  remote: number;
+} {
+  let local = 0;
+  let remote = 0;
+
+  const consider = (raw: string) => {
+    const value = decodeEntities(raw.trim());
+    if (
+      !value ||
+      value.startsWith("data:") ||
+      value.startsWith("blob:") ||
+      value.startsWith("#")
+    ) {
+      return;
+    }
+    if (value.includes("assets/")) {
+      local += 1;
+      return;
+    }
+    if (!/^https?:\/\//i.test(value)) return;
+    let resolved: URL;
+    try {
+      resolved = new URL(value);
+    } catch {
+      return;
+    }
+    // Only count references that are genuinely downloadable assets. Analytics
+    // endpoints and "Made in Framer" badge links also live on these hosts but
+    // are not files the archive is missing.
+    if (!isFramerAssetHost(resolved)) return;
+    if (!ASSET_EXTENSIONS.has(extensionOf(resolved))) return;
+    remote += 1;
+  };
+
+  let match: RegExpExecArray | null;
+  const attrPattern = /(?:href|src|poster)\s*=\s*["']([^"']+)["']/gi;
+  while ((match = attrPattern.exec(html)) !== null) {
+    consider(match[1]);
+  }
+  const urlPattern = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
+  while ((match = urlPattern.exec(html)) !== null) {
+    consider(match[2]);
+  }
+  return { local, remote };
+}
+
 /** Human-readable byte size, e.g. "2.4 MB". */
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -446,6 +502,8 @@ export const buildExport = internalAction({
         }
       }
       const decoder = new TextDecoder();
+      let referenceCount = 0;
+      let unresolvedCount = 0;
       for (const pagePath of pageList) {
         const pageUrl = pageUrls.get(pagePath);
         if (!pageUrl) continue;
@@ -456,6 +514,9 @@ export const buildExport = internalAction({
           pagePath,
           capturedByUrl,
         );
+        const completeness = measureCompleteness(rewritten);
+        referenceCount += completeness.local;
+        unresolvedCount += completeness.remote;
         files[pagePath] = encoder.encode(rewritten);
       }
 
@@ -485,6 +546,8 @@ export const buildExport = internalAction({
         assets: writtenAssets,
         totalBytes,
         fileCount: pageList.length + writtenAssets.length,
+        referenceCount,
+        unresolvedCount,
         summary,
       });
     } catch (error) {

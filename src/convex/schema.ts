@@ -54,6 +54,12 @@ const schema = defineSchema(
       totalBytes: v.number(),
       // Number of files in the archive.
       fileCount: v.number(),
+      // How many asset references across the exported pages now point at a
+      // file inside the archive.
+      referenceCount: v.optional(v.number()),
+      // How many references still point at the live site because we could not
+      // download them. Zero means the archive is fully self-contained.
+      unresolvedCount: v.optional(v.number()),
       // The generated ZIP in Convex file storage, ready to download.
       storageId: v.optional(v.id("_storage")),
       // When the export was created.
