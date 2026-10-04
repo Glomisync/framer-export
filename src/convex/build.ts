@@ -37,6 +37,8 @@ const ASSET_EXTENSIONS = new Set([
 // assets are only pulled from these hosts, never from arbitrary links.
 const ASSET_HOST_SUFFIXES = [
   "framerusercontent.com",
+  // Module chunks and the editor bundle are served from here.
+  "framerstatic.com",
   "framer.com",
   "fonts.gstatic.com",
   "fonts.googleapis.com",
@@ -79,13 +81,12 @@ async function fetchWithTimeout(url: string): Promise<Response> {
   }
 }
 
-/** Every `href` or `src` value found in an HTML document. */
+/** Every asset-bearing reference found in an HTML document. */
 function collectReferences(html: string, base: URL): URL[] {
   const found: URL[] = [];
-  const attrPattern = /(?:href|src)\s*=\s*["']([^"']+)["']/gi;
-  let match: RegExpExecArray | null;
-  while ((match = attrPattern.exec(html)) !== null) {
-    const value = decodeEntities(match[1].trim());
+
+  const push = (raw: string) => {
+    const value = decodeEntities(raw.trim());
     if (
       !value ||
       value.startsWith("data:") ||
@@ -95,7 +96,7 @@ function collectReferences(html: string, base: URL): URL[] {
       value.startsWith("tel:") ||
       value.startsWith("javascript:")
     ) {
-      continue;
+      return;
     }
     try {
       const resolved = new URL(value, base);
@@ -105,24 +106,47 @@ function collectReferences(html: string, base: URL): URL[] {
     } catch {
       // Ignore values that are not valid URLs.
     }
+  };
+
+  // Ordinary `href` / `src` attributes.
+  const attrPattern = /(?:href|src)\s*=\s*["']([^"']+)["']/gi;
+  let match: RegExpExecArray | null;
+  while ((match = attrPattern.exec(html)) !== null) {
+    push(match[1]);
   }
+
+  // Responsive images: `srcset` holds one candidate per comma, each followed
+  // by an optional descriptor such as `960w` or `2x`.
+  const srcsetPattern = /(?:srcset|imagesrcset)\s*=\s*["']([^"']+)["']/gi;
+  while ((match = srcsetPattern.exec(html)) !== null) {
+    for (const candidate of decodeEntities(match[1]).split(",")) {
+      const url = candidate.trim().split(/\s+/)[0];
+      if (url) push(url);
+    }
+  }
+
+  // Video posters are single URLs that the attribute scan above would miss.
+  const posterPattern = /poster\s*=\s*["']([^"']+)["']/gi;
+  while ((match = posterPattern.exec(html)) !== null) {
+    push(match[1]);
+  }
+
   return found;
 }
 
-/** Every `url(...)` reference found in a stylesheet, resolved against it. */
+/** Every asset URL referenced by a stylesheet, resolved against it. */
 function collectCssUrls(css: string, base: URL): URL[] {
   const found: URL[] = [];
-  const pattern = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(css)) !== null) {
-    const value = match[2].trim();
+
+  const push = (raw: string) => {
+    const value = raw.trim();
     if (
       !value ||
       value.startsWith("data:") ||
       value.startsWith("blob:") ||
       value.startsWith("#")
     ) {
-      continue;
+      return;
     }
     try {
       const resolved = new URL(value, base);
@@ -131,6 +155,45 @@ function collectCssUrls(css: string, base: URL): URL[] {
       }
     } catch {
       // Ignore values that are not valid URLs.
+    }
+  };
+
+  const pattern = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(css)) !== null) {
+    push(match[2]);
+  }
+
+  // `@import "other.css";` carries a bare string, not a `url()` wrapper.
+  const importPattern = /@import\s+(?:url\(\s*)?["']([^"']+)["']/gi;
+  while ((match = importPattern.exec(css)) !== null) {
+    push(match[1]);
+  }
+
+  return found;
+}
+
+/**
+ * Import specifiers inside a JavaScript module. Framer's bundles import their
+ * siblings relatively, so following these completes the module graph in the
+ * archive instead of leaving dangling imports behind.
+ */
+function collectModuleUrls(js: string, base: URL): URL[] {
+  const found: URL[] = [];
+  const pattern = /(?:from|import)\s*\(?\s*["']([^"']+)["']\s*\)?/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(js)) !== null) {
+    const value = match[1].trim();
+    if (!value || value.startsWith("data:") || value.startsWith("node:")) {
+      continue;
+    }
+    try {
+      const resolved = new URL(value, base);
+      if (resolved.protocol === "http:" || resolved.protocol === "https:") {
+        found.push(resolved);
+      }
+    } catch {
+      // Not a URL we can fetch.
     }
   }
   return found;
@@ -347,10 +410,16 @@ export const buildExport = internalAction({
           files[archivePath] = bytes;
           totalBytes += bytes.byteLength;
 
-          // Follow references inside CSS (fonts, background images, ...).
-          if (sourceUrl.split("?")[0].endsWith(".css")) {
-            const css = new TextDecoder().decode(bytes);
-            for (const ref of collectCssUrls(css, new URL(sourceUrl))) {
+          // Follow references inside fetched code: stylesheets point at fonts
+          // and images, and modules import the siblings they need.
+          const cleanUrl = sourceUrl.split("?")[0];
+          const isScript = /\.(?:mjs|cjs|js)$/.test(cleanUrl);
+          if (cleanUrl.endsWith(".css") || isScript) {
+            const text = new TextDecoder().decode(bytes);
+            const nested = isScript
+              ? collectModuleUrls(text, new URL(sourceUrl))
+              : collectCssUrls(text, new URL(sourceUrl));
+            for (const ref of nested) {
               const ext = extensionOf(ref);
               if (!ASSET_EXTENSIONS.has(ext)) continue;
               if (!isAllowedAssetHost(ref, origin)) continue;
