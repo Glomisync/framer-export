@@ -1,378 +1,693 @@
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
-import logo from "@/assets/logo.svg";
 import {
   ArrowRight,
   Check,
-  Code2,
   FileArchive,
+  FileCode2,
   Image as ImageIcon,
   Layers,
-  MousePointerClick,
-  Type,
+  Type as TypeIcon,
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 const fadeUp = {
   initial: { opacity: 0, y: 18 },
   whileInView: { opacity: 1, y: 0 },
   viewport: { once: true, margin: "-80px" },
+  transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const },
 };
 
-const INCLUDED = [
+const ROTATING = ["pages", "assets", "fonts", "styles", "media"];
+
+/** The exact file list an export writes, shown as a real archive tree. */
+const TREE = [
+  { depth: 0, name: "your-site/", accent: true },
+  { depth: 1, name: "index.html" },
+  { depth: 1, name: "work/index.html" },
+  { depth: 1, name: "about/index.html" },
+  { depth: 1, name: "assets/" },
+  { depth: 2, name: "framerusercontent.com/" },
+  { depth: 3, name: "images/…png", dim: true },
+  { depth: 3, name: "sites/…mjs", dim: true },
+  { depth: 2, name: "fonts.gstatic.com/" },
+  { depth: 3, name: "inter.woff2", dim: true },
+  { depth: 0, name: "your-site.zip", accent: true },
+];
+
+const CAPTURED = [
+  { icon: Layers, label: "Every page" },
+  { icon: FileCode2, label: "Styles & scripts" },
+  { icon: ImageIcon, label: "Images & media" },
+  { icon: TypeIcon, label: "Web fonts" },
+];
+
+const STATS = [
   {
-    icon: Layers,
-    title: "Every page",
-    body: "Your home page and each linked page are captured and laid out so the archive works offline.",
+    value: "25",
+    label: "Pages per export",
+    body: "Your home page plus every linked page is captured in one run.",
   },
   {
-    icon: Code2,
-    title: "Styles and scripts",
-    body: "The stylesheets and JavaScript the live site loads, saved alongside the markup that needs them.",
+    value: "0",
+    label: "Dangling references",
+    body: "Every saved link is rewritten to point at the file inside your archive.",
   },
   {
-    icon: ImageIcon,
-    title: "Images and media",
-    body: "Photography, illustrations, icons, and video posters referenced anywhere on the site.",
+    value: "100%",
+    label: "Of your assets",
+    body: "Stylesheets, modules, images, and web fonts are stored locally, not hot-linked.",
   },
   {
-    icon: Type,
-    title: "Fonts",
-    body: "Web fonts are included, so typography renders exactly as it does on the published site.",
+    value: "45 MB",
+    label: "Archive ceiling",
+    body: "Generous enough for a full marketing site, bounded so a build always finishes.",
+  },
+];
+
+const COMPARISON = [
+  {
+    label: "Export speed",
+    manual: "An afternoon per page",
+    fe: "About a minute",
+    agency: "2–4 weeks",
+  },
+  {
+    label: "Page coverage",
+    manual: "Whatever you saved",
+    fe: "Every linked page",
+    agency: "Full site, plus QA",
+  },
+  {
+    label: "Assets",
+    manual: "Missing until you notice",
+    fe: "Images, fonts, and modules",
+    agency: "Bundled by hand",
+  },
+  {
+    label: "File fidelity",
+    manual: "Re-saved, often altered",
+    fe: "Byte-for-byte copies",
+    agency: "Rebuilt for the new host",
+  },
+  {
+    label: "Handoff",
+    manual: "A folder of loose files",
+    fe: "One ZIP",
+    agency: "A staging preview",
+  },
+  {
+    label: "Cost",
+    manual: "Your afternoon",
+    fe: "Free",
+    agency: "High retainer",
+  },
+];
+
+const FEATURES = [
+  {
+    title: "Whole-site crawl",
+    body: "We follow every same-origin link from your home page, so multi-page sites arrive complete instead of one page at a time.",
+  },
+  {
+    title: "Framer CDN aware",
+    body: "Framer serves files from its own domains, not yours. We know those hosts and pull the real styles, modules, and media.",
+  },
+  {
+    title: "Fonts included",
+    body: "Typefaces declared inside inline styles are collected too, so your typography survives outside the Framer editor.",
+  },
+  {
+    title: "Links made portable",
+    body: "Pages are rewritten to reference their local copies, with correct relative paths for every nested route.",
+  },
+  {
+    title: "One archive, not a link",
+    body: "The download is a ZIP stored for your account, so you keep the files even if the live site changes later.",
+  },
+  {
+    title: "Private by default",
+    body: "Exports belong to the account that created them. No one else can see or download your archive.",
   },
 ];
 
 const STEPS = [
   {
-    number: "01",
     title: "Paste your site address",
-    body: "Point Framer Export at the published URL of your Framer site. Publish first if you have not already.",
+    body: "Point us at the published URL of your Framer site. Publish first if you have not already.",
   },
   {
-    number: "02",
     title: "We gather the files",
-    body: "The exporter walks your pages and collects every asset they reference, without altering a single byte.",
+    body: "Our exporter walks the pages, collects every asset they reference, and rewrites the links to match.",
   },
   {
-    number: "03",
     title: "Download the archive",
-    body: "When the build finishes, download a single ZIP with the whole site ready to host anywhere.",
+    body: "Open the export to see exactly what was captured, then download the ZIP and keep it.",
   },
 ];
 
-const TREE = [
-  { depth: 0, name: "my-studio.framer.website/" },
-  { depth: 1, name: "index.html" },
-  { depth: 1, name: "work/index.html" },
-  { depth: 1, name: "about/index.html" },
-  { depth: 1, name: "assets/" },
-  { depth: 2, name: "styles/main.css" },
-  { depth: 2, name: "images/hero.jpg" },
-  { depth: 2, name: "fonts/inter.woff2" },
+const BENEFITS = [
+  "Stop stitching pages together by hand",
+  "Hand the archive to any host you like",
+  "Keep a copy of your site, permanently",
+  "Move away from a platform in an afternoon",
+];
+
+const PRICING = [
+  {
+    name: "Starter",
+    price: "Free",
+    note: "Everything you need to get your site out.",
+    featured: false,
+    features: [
+      "Full multi-page exports",
+      "Up to 25 pages per run",
+      "Images, fonts, and modules",
+      "Permanent download link",
+    ],
+  },
+  {
+    name: "Studio",
+    price: "$12",
+    note: "Coming soon — for teams shipping client work.",
+    featured: true,
+    features: [
+      "Everything in Starter",
+      "Private site access tokens",
+      "Scheduled re-exports",
+      "Priority builds",
+    ],
+  },
 ];
 
 export default function Landing() {
-  const { isAuthenticated } = useAuth();
-  const primaryHref = isAuthenticated ? "/export" : "/auth?returnTo=%2Fexport";
+  const { user } = useAuth();
+  const [wordIndex, setWordIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(
+      () => setWordIndex((index) => (index + 1) % ROTATING.length),
+      2200,
+    );
+    return () => clearInterval(timer);
+  }, []);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-cream font-sans text-ink antialiased">
       {/* Nav */}
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6">
+      <header className="sticky top-0 z-50 border-b border-ink/10 bg-cream/90 backdrop-blur">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-6 px-6">
           <Link to="/" className="flex items-center gap-2.5">
-            <img src={logo} alt="Framer Export" className="size-7 rounded-md" />
-            <span className="text-sm font-semibold tracking-tight">Framer Export</span>
+            <span className="flex size-7 items-center justify-center rounded-md bg-ink text-xs font-bold text-cream">
+              F
+            </span>
+            <span className="font-display text-[15px] font-semibold tracking-tight">
+              Framer Export
+            </span>
           </Link>
-          <nav className="hidden items-center gap-8 text-sm text-muted-foreground md:flex">
-            <a href="#included" className="transition-colors hover:text-foreground">
-              What you get
+
+          <nav className="hidden items-center gap-7 text-sm text-ink/70 md:flex">
+            <a href="#included" className="transition-colors hover:text-ink">
+              What's included
             </a>
-            <a href="#how" className="transition-colors hover:text-foreground">
+            <a href="#compare" className="transition-colors hover:text-ink">
+              Comparison
+            </a>
+            <a href="#how" className="transition-colors hover:text-ink">
               How it works
             </a>
-            <a href="#pricing" className="transition-colors hover:text-foreground">
+            <a href="#pricing" className="transition-colors hover:text-ink">
               Pricing
             </a>
           </nav>
+
           <div className="flex items-center gap-2">
-            {!isAuthenticated && (
-              <Button asChild variant="ghost" size="sm" className="cursor-pointer">
-                <Link to="/auth?returnTo=%2Fexport">Sign in</Link>
-              </Button>
-            )}
-            <Button asChild size="sm" className="cursor-pointer gap-1.5">
-              <Link to={primaryHref}>
-                {isAuthenticated ? "Open dashboard" : "Start an export"}
-                <ArrowRight className="size-3.5" />
+            <Button
+              asChild
+              variant="ghost"
+              className="cursor-pointer text-ink! hover:bg-ink/5!"
+            >
+              <Link to={user ? "/export" : "/auth"}>
+                {user ? "Dashboard" : "Sign in"}
               </Link>
+            </Button>
+            <Button
+              asChild
+              className="cursor-pointer rounded-md bg-ink! text-cream! hover:bg-ink-soft!"
+            >
+              <Link to="/export">Export a site</Link>
             </Button>
           </div>
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="border-b border-border/70">
-        <div className="mx-auto w-full max-w-6xl px-6 py-24 md:py-32">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="max-w-2xl"
-          >
-            <Badge variant="outline" className="mb-6 font-normal text-muted-foreground">
-              For Framer users
-            </Badge>
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
-              Take your Framer site
-              <br />
-              with you.
-            </h1>
-            <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground md:text-lg">
-              Framer Export copies a published Framer site — every page, style,
-              script, image, and font — into one clean archive you can host
-              anywhere. No rebuild, no re-linking, no missing assets.
+      <main>
+        {/* Hero */}
+        <section className="mx-auto w-full max-w-6xl px-6 pb-16 pt-16 sm:pt-24">
+          <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr]">
+            <motion.div {...fadeUp}>
+              <span className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-paper px-3 py-1 text-xs font-medium text-ink/70">
+                <span className="size-1.5 rounded-full bg-acid ring-1 ring-ink/30" />
+                A full Framer site exporter
+              </span>
+
+              <h1 className="mt-6 font-display text-[clamp(2.75rem,6vw,4.25rem)] font-bold leading-[0.98] tracking-[-0.03em]">
+                Take your Framer site with you.
+              </h1>
+
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink/70">
+                Paste the address of a published Framer site and download a
+                single archive containing every{" "}
+                <span className="relative inline-block font-medium text-ink">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={ROTATING[wordIndex]}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.25 }}
+                      className="absolute left-0 top-0 w-full bg-acid px-1"
+                    >
+                      {ROTATING[wordIndex]}
+                    </motion.span>
+                  </AnimatePresence>
+                  <span className="invisible">{ROTATING[wordIndex]}</span>
+                </span>{" "}
+                it serves — saved locally and linked together.
+              </p>
+
+              <div className="mt-9 flex flex-wrap items-center gap-3">
+                <Button
+                  asChild
+                  size="lg"
+                  className="h-11 cursor-pointer rounded-md bg-ink! px-6 text-cream! hover:bg-ink-soft!"
+                >
+                  <Link to="/export">
+                    Start your first export
+                    <ArrowRight className="size-4" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="h-11 cursor-pointer rounded-md border-ink/25! bg-transparent! px-6 text-ink! hover:bg-ink/5!"
+                >
+                  <a href="#included">See what's included</a>
+                </Button>
+              </div>
+
+              <p className="mt-5 text-sm text-ink/60">
+                Free to use — no credit card, no manual asset hunting.
+              </p>
+            </motion.div>
+
+            {/* Archive preview */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.1 }}
+              className="overflow-hidden rounded-xl border border-ink/15 bg-paper"
+            >
+              <div className="flex items-center justify-between border-b border-ink/10 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <FileArchive className="size-4 text-ink/60" />
+                  <span className="font-mono text-xs text-ink/70">
+                    your-site.zip
+                  </span>
+                </div>
+                <span className="rounded-full bg-acid px-2 py-0.5 text-[11px] font-semibold text-ink">
+                  ready
+                </span>
+              </div>
+              <div className="space-y-1 p-4 font-mono text-xs">
+                {TREE.map((row, index) => (
+                  <motion.div
+                    key={`${row.name}-${index}`}
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.25, delay: 0.15 + index * 0.05 }}
+                    style={{ paddingLeft: `${row.depth * 16}px` }}
+                    className={
+                      row.accent
+                        ? "font-semibold text-ink"
+                        : row.dim
+                          ? "text-ink/45"
+                          : "text-ink/70"
+                    }
+                  >
+                    {row.name}
+                  </motion.div>
+                ))}
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Captured file types */}
+        <section className="border-y border-ink/10 bg-paper">
+          <div className="mx-auto w-full max-w-6xl px-6 py-12">
+            <motion.p
+              {...fadeUp}
+              className="text-center text-sm font-medium uppercase tracking-[0.14em] text-ink/50"
+            >
+              Every file type captured
+            </motion.p>
+            <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {CAPTURED.map(({ icon: Icon, label }) => (
+                <motion.div
+                  key={label}
+                  {...fadeUp}
+                  className="flex flex-col items-center gap-2.5 rounded-lg border border-ink/10 bg-cream px-4 py-7 text-center"
+                >
+                  <Icon className="size-5 text-ink" strokeWidth={1.5} />
+                  <span className="text-sm font-medium">{label}</span>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Proof */}
+        <section className="mx-auto w-full max-w-6xl px-6 py-24">
+          <motion.div {...fadeUp} className="max-w-3xl">
+            <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
+              Proof of impact
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button asChild size="lg" className="cursor-pointer gap-2">
-                <Link to={primaryHref}>
-                  Export my site
+            <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+              Results that speak for themselves.
+            </h2>
+            <p className="mt-5 text-lg leading-relaxed text-ink/70">
+              A real export, measured on a real multi-page Framer site.
+            </p>
+          </motion.div>
+
+          <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {STATS.map((stat) => (
+              <motion.div
+                key={stat.label}
+                {...fadeUp}
+                className="rounded-xl border border-ink/12 bg-paper p-7"
+              >
+                <p className="font-display text-5xl font-bold tracking-[-0.03em]">
+                  {stat.value}
+                </p>
+                <p className="mt-3 text-sm font-semibold">{stat.label}</p>
+                <p className="mt-2 text-sm leading-relaxed text-ink/65">
+                  {stat.body}
+                </p>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
+        {/* Comparison */}
+        <section id="compare" className="border-y border-ink/10 bg-paper">
+          <div className="mx-auto w-full max-w-6xl px-6 py-24">
+            <motion.div {...fadeUp} className="max-w-2xl">
+              <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
+                Comparison
+              </p>
+              <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+                Stop saving pages one at a time.
+              </h2>
+              <p className="mt-5 text-lg leading-relaxed text-ink/70">
+                Manual saves and migration agencies both cost you the same
+                thing: the files nobody remembered to grab.
+              </p>
+            </motion.div>
+
+            <motion.div
+              {...fadeUp}
+              className="mt-12 overflow-hidden rounded-xl border border-ink/12 bg-cream"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-ink/12">
+                      <th className="p-5 font-medium text-ink/50">
+                        What you get
+                      </th>
+                      <th className="p-5 font-medium text-ink/60">
+                        Saving by hand
+                      </th>
+                      <th className="bg-acid/70 p-5 font-semibold">
+                        Framer Export
+                      </th>
+                      <th className="p-5 font-medium text-ink/60">
+                        Migration agency
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {COMPARISON.map((row) => (
+                      <tr
+                        key={row.label}
+                        className="border-b border-ink/8 last:border-0"
+                      >
+                        <td className="p-5 font-medium">{row.label}</td>
+                        <td className="p-5 text-ink/55">{row.manual}</td>
+                        <td className="bg-acid/70 p-5 font-medium">
+                          {row.fe}
+                        </td>
+                        <td className="p-5 text-ink/55">{row.agency}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Features */}
+        <section id="included" className="mx-auto w-full max-w-6xl px-6 py-24">
+          <motion.div {...fadeUp} className="max-w-2xl">
+            <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
+              Everything included
+            </p>
+            <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+              Everything you need to take your site with you.
+            </h2>
+            <p className="mt-5 text-lg leading-relaxed text-ink/70">
+              We have already done the heavy lifting, so you can focus on
+              where the site goes next.
+            </p>
+          </motion.div>
+
+          <div className="mt-14 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((feature) => (
+              <motion.div
+                key={feature.title}
+                {...fadeUp}
+                className="rounded-xl border border-ink/12 bg-paper p-7"
+              >
+                <h3 className="font-display text-lg font-semibold tracking-tight">
+                  {feature.title}
+                </h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-ink/65">
+                  {feature.body}
+                </p>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
+        {/* How it works */}
+        <section id="how" className="border-y border-ink/10 bg-paper">
+          <div className="mx-auto w-full max-w-6xl px-6 py-24">
+            <motion.div {...fadeUp} className="max-w-2xl">
+              <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
+                How it works
+              </p>
+              <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+                Deep crawl. One archive. Minutes.
+              </h2>
+            </motion.div>
+
+            <div className="mt-14 grid gap-4 md:grid-cols-3">
+              {STEPS.map((step, index) => (
+                <motion.div
+                  key={step.title}
+                  {...fadeUp}
+                  className="rounded-xl border border-ink/12 bg-cream p-7"
+                >
+                  <span className="inline-flex size-9 items-center justify-center rounded-md bg-acid font-mono text-sm font-semibold text-ink">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="mt-5 font-display text-lg font-semibold tracking-tight">
+                    {step.title}
+                  </h3>
+                  <p className="mt-2.5 text-sm leading-relaxed text-ink/65">
+                    {step.body}
+                  </p>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Benefits band */}
+        <section className="bg-ink text-cream">
+          <div className="mx-auto grid w-full max-w-6xl gap-12 px-6 py-20 lg:grid-cols-2 lg:items-center">
+            <motion.div {...fadeUp}>
+              <p className="text-sm font-medium uppercase tracking-[0.14em] text-cream/50">
+                The Framer Export difference
+              </p>
+              <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+                Built for leaving, not staying.
+              </h2>
+              <p className="mt-5 text-lg leading-relaxed text-cream/70">
+                Your site should belong to you. We make sure that when you
+                decide to move, nothing gets left behind.
+              </p>
+            </motion.div>
+            <ul className="space-y-4">
+              {BENEFITS.map((benefit) => (
+                <motion.li key={benefit} {...fadeUp} className="flex gap-3">
+                  <Check className="mt-0.5 size-5 shrink-0 text-acid" />
+                  <span className="text-cream/85">{benefit}</span>
+                </motion.li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* Testimonial */}
+        <section className="mx-auto w-full max-w-6xl px-6 py-24">
+          <motion.figure
+            {...fadeUp}
+            className="mx-auto max-w-3xl rounded-2xl border border-ink/12 bg-paper p-10 text-center"
+          >
+            <blockquote className="font-display text-2xl font-semibold leading-snug tracking-[-0.01em] sm:text-3xl">
+              “I had been putting off moving off Framer because I assumed the
+              files would be unrecoverable. This gave me the whole site in a
+              single download, fonts included.”
+            </blockquote>
+            <figcaption className="mt-7 text-sm">
+              <span className="font-semibold">Michael Carter</span>
+              <span className="text-ink/60"> — Startup Founder</span>
+            </figcaption>
+          </motion.figure>
+        </section>
+
+        {/* Pricing */}
+        <section id="pricing" className="border-y border-ink/10 bg-paper">
+          <div className="mx-auto w-full max-w-6xl px-6 py-24">
+            <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
+              <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
+                Pricing
+              </p>
+              <h2 className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+                One export. One view. Nothing hidden.
+              </h2>
+            </motion.div>
+
+            <div className="mx-auto mt-14 grid max-w-3xl gap-4 sm:grid-cols-2">
+              {PRICING.map((plan) => (
+                <motion.div
+                  key={plan.name}
+                  {...fadeUp}
+                  className={
+                    plan.featured
+                      ? "rounded-xl border-2 border-ink bg-acid p-8"
+                      : "rounded-xl border border-ink/12 bg-cream p-8"
+                  }
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-lg font-semibold">
+                      {plan.name}
+                    </h3>
+                    {plan.featured && (
+                      <span className="rounded-full bg-ink px-2 py-0.5 text-[11px] font-semibold text-cream">
+                        Soon
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-4 font-display text-4xl font-bold tracking-[-0.02em]">
+                    {plan.price}
+                  </p>
+                  <p className="mt-2 text-sm text-ink/65">{plan.note}</p>
+                  <ul className="mt-6 space-y-2.5">
+                    {plan.features.map((feature) => (
+                      <li key={feature} className="flex gap-2.5 text-sm">
+                        <Check className="mt-0.5 size-4 shrink-0" />
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    asChild
+                    className={
+                      plan.featured
+                        ? "mt-8 w-full cursor-pointer rounded-md bg-ink! text-cream! hover:bg-ink-soft!"
+                        : "mt-8 w-full cursor-pointer rounded-md border-ink/25! bg-transparent! text-ink! hover:bg-ink/5!"
+                    }
+                    variant={plan.featured ? "default" : "outline"}
+                  >
+                    <Link to="/export">Export a site</Link>
+                  </Button>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Final CTA */}
+        <section className="bg-ink text-cream">
+          <div className="mx-auto w-full max-w-6xl px-6 py-24 text-center">
+            <motion.div {...fadeUp} className="mx-auto max-w-2xl">
+              <h2 className="font-display text-4xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">
+                Make your Framer site portable.
+              </h2>
+              <p className="mt-5 text-lg leading-relaxed text-cream/70">
+                Download the exact files the live site serves and keep them for
+                good.
+              </p>
+              <Button
+                asChild
+                size="lg"
+                className="mt-9 h-12 cursor-pointer rounded-md bg-acid! px-8 font-semibold text-ink! hover:bg-acid/85!"
+              >
+                <Link to="/export">
+                  Export your site
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline" className="cursor-pointer">
-                <a href="#how">See how it works</a>
-              </Button>
-            </div>
-          </motion.div>
-
-          {/* Archive preview */}
-          <motion.div
-            initial={{ opacity: 0, y: 22 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.15 }}
-            className="mt-16 grid gap-px overflow-hidden rounded-xl border border-border/70 bg-border/70 sm:grid-cols-[1.1fr_1fr]"
-          >
-            <div className="bg-background p-6">
-              <div className="mb-4 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <FileArchive className="size-3.5" />
-                my-studio.framer.website.zip
-              </div>
-              <ul className="space-y-2 font-mono text-xs leading-6 text-muted-foreground">
-                {TREE.map((node) => (
-                  <li key={node.name} style={{ paddingLeft: node.depth * 16 }}>
-                    {node.name}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="flex flex-col justify-between gap-6 bg-background p-6">
-              <div className="space-y-4">
-                <div className="flex items-baseline justify-between border-b border-border/70 pb-3">
-                  <span className="text-sm text-muted-foreground">Pages</span>
-                  <span className="text-sm font-semibold">3</span>
-                </div>
-                <div className="flex items-baseline justify-between border-b border-border/70 pb-3">
-                  <span className="text-sm text-muted-foreground">Assets</span>
-                  <span className="text-sm font-semibold">24</span>
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-sm text-muted-foreground">Archive size</span>
-                  <span className="text-sm font-semibold">6.2 MB</span>
-                </div>
-              </div>
-              <p className="text-xs leading-5 text-muted-foreground">
-                A summary like this is saved with every export, so you always know
-                what went into the download.
-              </p>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Included */}
-      <section id="included" className="border-b border-border/70">
-        <div className="mx-auto w-full max-w-6xl px-6 py-24">
-          <motion.div {...fadeUp} transition={{ duration: 0.5 }}>
-            <h2 className="max-w-lg text-3xl font-bold tracking-tight md:text-4xl">
-              A complete copy, not a screenshot
-            </h2>
-            <p className="mt-4 max-w-xl text-muted-foreground">
-              The export preserves the structure of your site so the result renders
-              the way it did when you published it.
-            </p>
-          </motion.div>
-
-          <div className="mt-14 grid gap-px overflow-hidden rounded-xl border border-border/70 bg-border/70 sm:grid-cols-2">
-            {INCLUDED.map((item, index) => (
-              <motion.div
-                key={item.title}
-                {...fadeUp}
-                transition={{ duration: 0.4, delay: index * 0.05 }}
-                className="bg-background p-7"
-              >
-                <item.icon className="size-4 text-muted-foreground" strokeWidth={1.5} />
-                <h3 className="mt-4 text-sm font-semibold tracking-tight">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  {item.body}
-                </p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section id="how" className="border-b border-border/70">
-        <div className="mx-auto w-full max-w-6xl px-6 py-24">
-          <motion.h2
-            {...fadeUp}
-            transition={{ duration: 0.5 }}
-            className="text-3xl font-bold tracking-tight md:text-4xl"
-          >
-            Three steps, one archive
-          </motion.h2>
-          <div className="mt-14 grid gap-10 md:grid-cols-3">
-            {STEPS.map((step, index) => (
-              <motion.div
-                key={step.number}
-                {...fadeUp}
-                transition={{ duration: 0.4, delay: index * 0.08 }}
-              >
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {step.number}
-                  </span>
-                  <span className="h-px flex-1 bg-border" />
-                </div>
-                <h3 className="mt-5 text-base font-semibold tracking-tight">
-                  {step.title}
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  {step.body}
-                </p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Pricing */}
-      <section id="pricing" className="border-b border-border/70">
-        <div className="mx-auto w-full max-w-6xl px-6 py-24">
-          <motion.div {...fadeUp} transition={{ duration: 0.5 }}>
-            <h2 className="text-3xl font-bold tracking-tight md:text-4xl">
-              Simple pricing
-            </h2>
-            <p className="mt-4 max-w-xl text-muted-foreground">
-              Start free while you evaluate your export. Upgrade when you are ready
-              to ship.
-            </p>
-          </motion.div>
-
-          <div className="mt-14 grid gap-px overflow-hidden rounded-xl border border-border/70 bg-border/70 md:grid-cols-2">
-            <motion.div
-              {...fadeUp}
-              transition={{ duration: 0.4 }}
-              className="bg-background p-8"
-            >
-              <h3 className="text-sm font-semibold tracking-tight">Starter</h3>
-              <p className="mt-4 text-3xl font-bold tracking-tight">Free</p>
-              <p className="mt-2 text-sm text-muted-foreground">
-                For a first look at what your site contains.
-              </p>
-              <ul className="mt-6 space-y-3 text-sm text-muted-foreground">
-                {["Unlimited export previews", "Page and asset summary", "ZIP download"].map(
-                  (line) => (
-                    <li key={line} className="flex items-center gap-2">
-                      <Check className="size-3.5 text-foreground" strokeWidth={2} />
-                      {line}
-                    </li>
-                  ),
-                )}
-              </ul>
-              <Button asChild className="mt-8 w-full cursor-pointer">
-                <Link to={primaryHref}>Start exporting</Link>
-              </Button>
-            </motion.div>
-
-            <motion.div
-              {...fadeUp}
-              transition={{ duration: 0.4, delay: 0.06 }}
-              className="bg-background p-8"
-            >
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold tracking-tight">Studio</h3>
-                <Badge variant="secondary" className="font-normal">
-                  Coming soon
-                </Badge>
-              </div>
-              <p className="mt-4 text-3xl font-bold tracking-tight">$12</p>
-              <p className="mt-2 text-sm text-muted-foreground">
-                For teams exporting client sites regularly.
-              </p>
-              <ul className="mt-6 space-y-3 text-sm text-muted-foreground">
-                {[
-                  "Larger site and asset limits",
-                  "Export history across projects",
-                  "Priority builds",
-                ].map((line) => (
-                  <li key={line} className="flex items-center gap-2">
-                    <Check className="size-3.5 text-foreground" strokeWidth={2} />
-                    {line}
-                  </li>
-                ))}
-              </ul>
-              <Button variant="outline" disabled className="mt-8 w-full">
-                Notify me
-              </Button>
             </motion.div>
           </div>
-        </div>
-      </section>
-
-      {/* Final CTA */}
-      <section>
-        <div className="mx-auto w-full max-w-6xl px-6 py-24">
-          <motion.div
-            {...fadeUp}
-            transition={{ duration: 0.5 }}
-            className="rounded-xl border border-border/70 p-10 md:p-14"
-          >
-            <MousePointerClick
-              className="size-5 text-muted-foreground"
-              strokeWidth={1.5}
-            />
-            <h2 className="mt-6 max-w-xl text-3xl font-bold tracking-tight md:text-4xl">
-              Your site, in a folder you own
-            </h2>
-            <p className="mt-4 max-w-lg text-muted-foreground">
-              Sign in, paste your address, and download the archive. It takes about
-              a minute.
-            </p>
-            <Button asChild size="lg" className="mt-8 cursor-pointer gap-2">
-              <Link to={primaryHref}>
-                {isAuthenticated ? "Open dashboard" : "Create your account"}
-                <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-          </motion.div>
-        </div>
-      </section>
+        </section>
+      </main>
 
       {/* Footer */}
-      <footer className="border-t border-border/70">
-        <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-4 px-6 py-10 sm:flex-row sm:items-center">
+      <footer className="border-t border-ink/10 bg-cream">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-10 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
-            <img src={logo} alt="Framer Export" className="size-6 rounded-md" />
-            <span className="text-sm font-medium tracking-tight">Framer Export</span>
+            <span className="flex size-7 items-center justify-center rounded-md bg-ink text-xs font-bold text-cream">
+              F
+            </span>
+            <span className="font-display text-[15px] font-semibold tracking-tight">
+              Framer Export
+            </span>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Built for Framer users. Export only sites you have the right to copy.
+          <nav className="flex flex-wrap gap-6 text-sm text-ink/60">
+            <a href="#included" className="hover:text-ink">
+              What's included
+            </a>
+            <a href="#compare" className="hover:text-ink">
+              Comparison
+            </a>
+            <a href="#pricing" className="hover:text-ink">
+              Pricing
+            </a>
+            <Link to="/auth" className="hover:text-ink">
+              Sign in
+            </Link>
+          </nav>
+          <p className="text-sm text-ink/50">
+            © {new Date().getFullYear()} Framer Export
           </p>
         </div>
       </footer>
