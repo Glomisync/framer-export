@@ -246,7 +246,7 @@ export default function Landing() {
       <main>
         {/* Hero */}
         <section className="mx-auto w-full max-w-6xl px-6 pb-16 pt-16 sm:pt-24">
-          <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr]">
+          <div className="grid items-center gap-12 lg:grid-cols-2">
             <motion.div {...fadeUp}>
               <span className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-paper px-3 py-1 text-xs font-medium text-ink/70">
                 <span className="size-1.5 rounded-full bg-acid ring-1 ring-ink/30" />
@@ -304,14 +304,46 @@ export default function Landing() {
               </p>
             </motion.div>
 
-            {/* Archive preview */}
+            {/* Hero visual — the design's own artwork */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.1 }}
-              className="overflow-hidden rounded-xl border border-ink/15 bg-paper"
+              className="flex flex-col gap-4"
             >
-              <div className="flex items-center justify-between border-b border-ink/10 px-4 py-3">
+              <div className="flex items-center gap-3">
+                <span className="flex size-9 items-center justify-center rounded-md bg-acid ring-1 ring-ink/15">
+                  <FileArchive className="size-4 text-ink" />
+                </span>
+                <span>
+                  <span className="block font-display text-[15px] font-semibold leading-tight">
+                    142 files
+                  </span>
+                  <span className="block text-sm text-ink/60">
+                    in a typical export
+                  </span>
+                </span>
+              </div>
+
+              <div className="overflow-hidden rounded-[20px] bg-sand">
+                <img
+                  src="/design/hero.jpg"
+                  alt="A published Framer site gathered into a single archive"
+                  className="block aspect-[667/577] w-full object-cover"
+                />
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Archive preview */}
+        <section className="border-y border-ink/10 bg-paper">
+          <div className="mx-auto w-full max-w-6xl px-6 py-16">
+            <motion.div
+              {...fadeUp}
+              className="overflow-hidden rounded-[20px] border border-ink/12 bg-cream"
+            >
+              <div className="flex items-center justify-between border-b border-ink/10 px-5 py-4">
                 <div className="flex items-center gap-2">
                   <FileArchive className="size-4 text-ink/60" />
                   <span className="font-mono text-xs text-ink/70">
@@ -322,14 +354,14 @@ export default function Landing() {
                   ready
                 </span>
               </div>
-              <div className="space-y-1 p-4 font-mono text-xs">
+              <div className="grid gap-x-8 gap-y-1 p-5 font-mono text-xs sm:grid-cols-2">
                 {TREE.map((row, index) => (
                   <motion.div
                     key={`${row.name}-${index}`}
                     initial={{ opacity: 0, x: -6 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.25, delay: 0.15 + index * 0.05 }}
-                    style={{ paddingLeft: `${row.depth * 16}px` }}
+                    transition={{ duration: 0.25, delay: index * 0.04 }}
+                    style={{ paddingLeft: `${row.depth * 14}px` }}
                     className={
                       row.accent
                         ? "font-semibold text-ink"
