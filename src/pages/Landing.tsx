@@ -503,7 +503,7 @@ export default function Landing() {
         </section>
 
         {/* Comparison */}
-        <section id="compare" className="border-y border-ink/10 bg-paper">
+        <section id="compare" className="scroll-mt-20 border-y border-ink/10 bg-paper">
           <div className="mx-auto w-full max-w-6xl px-6 py-24">
             <motion.div {...fadeUp} className="max-w-2xl">
               <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
@@ -562,7 +562,7 @@ export default function Landing() {
         </section>
 
         {/* Features */}
-        <section id="included" className="mx-auto w-full max-w-6xl px-6 py-24">
+        <section id="included" className="scroll-mt-20 mx-auto w-full max-w-6xl px-6 py-24">
           <motion.div {...fadeUp} className="max-w-2xl">
             <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
               Everything included
@@ -595,7 +595,7 @@ export default function Landing() {
         </section>
 
         {/* How it works */}
-        <section id="how" className="border-y border-ink/10 bg-paper">
+        <section id="how" className="scroll-mt-20 border-y border-ink/10 bg-paper">
           <div className="mx-auto w-full max-w-6xl px-6 py-24">
             <motion.div {...fadeUp} className="max-w-2xl">
               <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
@@ -673,7 +673,7 @@ export default function Landing() {
         </section>
 
         {/* Pricing */}
-        <section id="pricing" className="border-y border-ink/10 bg-paper">
+        <section id="pricing" className="scroll-mt-20 border-y border-ink/10 bg-paper">
           <div className="mx-auto w-full max-w-6xl px-6 py-24">
             <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
               <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">

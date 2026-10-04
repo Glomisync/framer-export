@@ -3,6 +3,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
+import { AlertTriangle } from "lucide-react";
 import { ConvexReactClient } from "convex/react";
 import React, { StrictMode, useEffect, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
@@ -68,24 +69,43 @@ class RootErrorBoundary extends React.Component<
   componentDidCatch(err: Error) {
     console.error("[Preview] Root crash:", err);
   }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-6">
-          <div className="max-w-lg text-center">
-            <p className="text-sm font-semibold">Preview runtime error</p>
-            <p className="mt-2 text-xs text-muted-foreground break-words">
-              {this.state.message}
-            </p>
-            {this.state.stack && (
-              <pre className="mt-3 text-left text-[10px] leading-4 text-muted-foreground/80 max-h-40 overflow-auto rounded border border-border/60 p-2">
-                {this.state.stack}
-              </pre>
-            )}
+  render() {if (this.state.hasError) {
+        return (
+          <div className="flex min-h-screen items-center justify-center bg-cream p-6 font-sans text-ink antialiased">
+            <div className="w-full max-w-md rounded-xl border border-ink/12 bg-paper p-8 text-center">
+              <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-ink text-cream">
+                <AlertTriangle className="size-5" />
+              </span>
+              <h1 className="mt-6 font-display text-xl font-semibold tracking-tight">
+                Something went wrong
+              </h1>
+              <p className="mt-2 text-[15px] leading-[1.55] text-ink/70">
+                The app hit an unexpected error. Reloading usually clears it.
+              </p>
+              <p className="mt-3 break-words text-xs text-ink/50">
+                {this.state.message}
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-7 h-11 w-full cursor-pointer rounded-full bg-ink px-6 text-cream transition-colors hover:bg-ink-soft"
+              >
+                Reload the page
+              </button>
+              {this.state.stack && (
+                <details className="mt-5 text-left">
+                  <summary className="cursor-pointer text-xs text-ink/50">
+                    Technical details
+                  </summary>
+                  <pre className="mt-2 max-h-40 overflow-auto rounded border border-ink/12 bg-cream p-2 text-[10px] leading-4 text-ink/60">
+                    {this.state.stack}
+                  </pre>
+                </details>
+              )}
+            </div>
           </div>
-        </div>
-      );
-    }
+        );
+      }
     return this.props.children;
   }
 }
