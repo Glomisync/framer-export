@@ -87,7 +87,27 @@ class RootErrorBoundary extends React.Component<
   }
 }
 
-const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
+const deploymentUrl = import.meta.env.VITE_CONVEX_URL as string;
+const convex = new ConvexReactClient(deploymentUrl);
+
+/**
+ * A hibernated Convex deployment drops the first connection while it wakes,
+ * which the auth provider surfaces as "TypeError: Failed to fetch" and which
+ * takes the whole app down. Pinging the deployment before we render absorbs
+ * that cold start; a reachable deployment answers on the first try.
+ */
+async function warmUpDeployment(): Promise<void> {
+  if (!deploymentUrl) return;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      const response = await fetch(`${deploymentUrl}/version`);
+      if (response.ok) return;
+    } catch {
+      // Still waking up, or briefly offline. Keep trying within our budget.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+  }
+}
 
 
 
@@ -115,7 +135,9 @@ function RouteSyncer() {
 }
 
 
-createRoot(document.getElementById("root")!).render(
+async function bootstrap() {
+  await warmUpDeployment();
+  createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <RootErrorBoundary>
       <ToolbarErrorBoundary>
@@ -162,4 +184,7 @@ createRoot(document.getElementById("root")!).render(
       </ConvexAuthProvider>
     </RootErrorBoundary>
   </StrictMode>,
-);
+  );
+}
+
+void bootstrap();
