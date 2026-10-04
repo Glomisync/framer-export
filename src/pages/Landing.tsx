@@ -37,6 +37,35 @@ const TREE = [
   { depth: 0, name: "your-site.zip", accent: true },
 ];
 
+const HERO_FILES = [
+  { icon: Layers, name: "your-site/", detail: "", depth: 0, strong: true },
+  { icon: FileCode2, name: "index.html", detail: "84 KB", depth: 1 },
+  { icon: FileCode2, name: "work/index.html", detail: "79 KB", depth: 1 },
+  { icon: FileCode2, name: "about/index.html", detail: "81 KB", depth: 1 },
+  { icon: FileCode2, name: "contact/index.html", detail: "77 KB", depth: 1 },
+  { icon: Layers, name: "assets/", detail: "", depth: 1 },
+  {
+    icon: ImageIcon,
+    name: "framerusercontent.com/images/…png",
+    detail: "1.2 MB",
+    depth: 2,
+  },
+  {
+    icon: FileCode2,
+    name: "framerusercontent.com/sites/…mjs",
+    detail: "412 KB",
+    depth: 2,
+  },
+  { icon: TypeIcon, name: "fonts.gstatic.com/…woff2", detail: "38 KB", depth: 2 },
+  {
+    icon: FileArchive,
+    name: "your-site.zip",
+    detail: "15 MB",
+    depth: 0,
+    strong: true,
+  },
+];
+
 const CAPTURED = [
   { icon: Layers, label: "Every page" },
   { icon: FileCode2, label: "Styles & scripts" },
@@ -325,12 +354,48 @@ export default function Landing() {
                 </span>
               </div>
 
-              <div className="overflow-hidden rounded-[12px] bg-sand">
-                <img
-                  src="/design/hero.jpg"
-                  alt="A published Framer site gathered into a single archive"
-                  className="block h-[420px] w-full object-cover"
-                />
+              <div className="flex min-h-[420px] flex-col overflow-hidden rounded-[12px] border border-ink/10 bg-cream">
+                <div className="flex items-center justify-between border-b border-ink/10 bg-paper px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <FileArchive className="size-4 text-ink/60" />
+                    <span className="font-mono text-xs text-ink/70">
+                      your-site.zip
+                    </span>
+                  </div>
+                  <span className="rounded-full bg-acid px-2 py-0.5 text-[11px] font-semibold text-ink">
+                    ready
+                  </span>
+                </div>
+
+                <div className="flex-1 space-y-0.5 p-4 font-mono text-[11px] leading-5">
+                  {HERO_FILES.map((file, index) => (
+                    <motion.div
+                      key={`${file.name}-${index}`}
+                      initial={{ opacity: 0, x: -6 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.25, delay: 0.12 + index * 0.045 }}
+                      style={{ paddingLeft: `${file.depth * 14}px` }}
+                      className={`flex items-center gap-2 ${
+                        file.strong ? "font-semibold text-ink" : "text-ink/65"
+                      }`}
+                    >
+                      <file.icon className="size-3 shrink-0 opacity-60" />
+                      <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                      {file.detail && (
+                        <span className="shrink-0 text-ink/45">{file.detail}</span>
+                      )}
+                    </motion.div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-ink/10 bg-paper px-4 py-3">
+                  <span className="text-xs text-ink/60">
+                    15 pages · 127 assets
+                  </span>
+                  <span className="text-xs font-medium text-ink">
+                    1003 references resolved · 0 unresolved
+                  </span>
+                </div>
               </div>
             </motion.div>
           </div>
