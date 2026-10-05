@@ -182,7 +182,7 @@ const sections: LegalSection[] = [
         Questions about these terms can be sent to{" "}
         <a
           href="mailto:legal@example.com"
-          className="font-medium text-ink underline underline-offset-4"
+          className="font-medium text-canvas-foreground underline underline-offset-4"
         >
           legal@example.com
         </a>

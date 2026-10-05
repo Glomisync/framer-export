@@ -155,7 +155,7 @@ const sections: LegalSection[] = [
         For privacy questions or to exercise your rights, email{" "}
         <a
           href="mailto:privacy@example.com"
-          className="font-medium text-ink underline underline-offset-4"
+          className="font-medium text-canvas-foreground underline underline-offset-4"
         >
           privacy@example.com
         </a>

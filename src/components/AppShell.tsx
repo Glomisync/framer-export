@@ -10,52 +10,54 @@ interface AppShellProps {
 }
 
 /**
- * The shared frame for signed-in and system pages. Keeps the cream/ink brand
- * used by the marketing site so nothing looks like it belongs to another app.
+ * The shared frame for signed-in and system pages. Keeps the black-canvas
+ * design language used by the marketing site so nothing looks like it belongs
+ * to another app.
  */
 export function AppShell({ children, email, actions }: AppShellProps) {
   return (
-    <div className="min-h-screen bg-cream font-sans text-ink antialiased">
-      <header className="sticky top-0 z-50 border-b border-ink/10 bg-cream/90 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-6 px-6">
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex size-7 items-center justify-center rounded-md bg-ink text-xs font-bold text-cream">
-              F
-            </span>
-            <span className="font-display text-[15px] font-semibold tracking-tight">
+    <div className="min-h-screen bg-canvas font-sans text-canvas-foreground antialiased">
+      <header className="fixed inset-x-0 top-0 z-50">
+        <div className="absolute inset-0 bg-canvas/80 backdrop-blur-md" />
+        <div className="relative mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-6 px-6">
+          <Link to="/" className="flex items-center gap-3">
+            <span className="font-display text-[15px] font-bold">
               Framer Export
             </span>
             {email && (
-              <span className="hidden truncate text-sm text-ink/50 sm:inline">
+              <span className="hidden truncate text-[13px] text-canvas-faint sm:inline">
                 {email}
               </span>
             )}
           </Link>
 
-          <nav className="flex items-center gap-5 text-sm text-ink/60">
+          <nav className="flex items-center gap-2 text-sm text-canvas-muted">
             {actions}
-            <Link to="/" className="transition-colors hover:text-ink">
+            <Link
+              to="/"
+              className="flex h-8 items-center rounded-full px-3 transition-colors duration-100 hover:bg-pill hover:text-canvas-foreground"
+            >
               Back to site
             </Link>
           </nav>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-6 py-12">{children}</main>
+      <main className="mx-auto w-full max-w-7xl px-6 pb-24 pt-32">{children}</main>
 
-      <footer className="border-t border-ink/10">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-6 py-10 text-sm text-ink/60 sm:flex-row sm:items-center sm:justify-between">
-          <span className="font-display font-semibold text-ink">
+      <footer className="border-t border-panel-border">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-6 py-10 text-[13px] text-canvas-muted sm:flex-row sm:items-center sm:justify-between">
+          <span className="font-display font-bold text-canvas-foreground">
             Framer Export
           </span>
           <nav className="flex flex-wrap gap-5">
-            <Link to="/terms" className="hover:text-ink">
+            <Link to="/terms" className="hover:text-canvas-foreground">
               Terms
             </Link>
-            <Link to="/privacy" className="hover:text-ink">
+            <Link to="/privacy" className="hover:text-canvas-foreground">
               Privacy
             </Link>
-            <Link to="/contact" className="hover:text-ink">
+            <Link to="/contact" className="hover:text-canvas-foreground">
               Contact
             </Link>
           </nav>

@@ -28,73 +28,69 @@ const CHANNELS = [
 
 export default function Contact() {
   return (
-    <div className="min-h-screen bg-cream font-sans text-ink antialiased">
-      <header className="sticky top-0 z-50 border-b border-ink/10 bg-cream/90 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-6 px-6">
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex size-7 items-center justify-center rounded-md bg-ink text-xs font-bold text-cream">
-              F
-            </span>
-            <span className="font-display text-[15px] font-semibold tracking-tight">
-              Framer Export
-            </span>
+    <div className="min-h-screen bg-canvas font-sans text-canvas-foreground antialiased">
+      <header className="fixed inset-x-0 top-0 z-50">
+        <div className="absolute inset-0 bg-canvas/80 backdrop-blur-md" />
+        <div className="relative mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-6 px-6">
+          <Link to="/" className="font-display text-[15px] font-bold">
+            Framer Export
           </Link>
           <Button
             asChild
             variant="ghost"
-            className="cursor-pointer text-ink! hover:bg-ink/5!"
+            className="h-8 cursor-pointer rounded-full px-3 text-sm font-normal text-canvas-muted! hover:bg-pill hover:text-canvas-foreground!"
           >
             <Link to="/">Back to site</Link>
           </Button>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-6 py-20">
-        <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
-          Contact
-        </p>
-        <h1 className="mt-3 max-w-2xl font-display text-[34px] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[42px]">
+      <main className="mx-auto w-full max-w-7xl px-6 pb-24 pt-32">
+        <p className="text-[13px] font-medium text-measure-soft">Contact</p>
+        <h1 className="mt-4 max-w-3xl font-display text-[clamp(40px,4.6vw,64px)] font-semibold leading-[1.04] tracking-[-0.03em]">
           Talk to a person.
         </h1>
-        <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink/70">
+        <p className="mt-5 max-w-130 text-[17px] leading-[1.6] text-canvas-muted">
           There is no ticket robot and no chat widget. Write to us and you will
           get a real answer.
         </p>
 
-        <div className="mt-14 grid gap-4 md:grid-cols-3">
+        <div className="mt-14 grid gap-10 md:grid-cols-3">
           {CHANNELS.map(({ icon: Icon, title, body, value, href }) => (
             <div
               key={title}
-              className="flex flex-col rounded-xl border border-ink/12 bg-paper p-7"
+              className="flex flex-col border-t border-panel-border pt-5"
             >
-              <span className="flex size-10 items-center justify-center rounded-full bg-ink text-cream">
+              <span className="flex size-9 items-center justify-center rounded-full bg-pill text-canvas-foreground">
                 <Icon className="size-4" />
               </span>
-              <h2 className="mt-5 font-display text-lg font-semibold tracking-tight">
+              <h2 className="mt-5 font-display text-[24px] font-medium">
                 {title}
               </h2>
-              <p className="mt-2 flex-1 text-[15px] leading-[1.55] text-ink/65">
+              <p className="mt-2 flex-1 text-[17px] leading-[1.6] text-canvas-muted">
                 {body}
               </p>
               {href ? (
                 <a
                   href={href}
-                  className="mt-5 text-sm font-medium underline underline-offset-4"
+                  className="mt-5 text-[15px] font-medium text-canvas-foreground underline-offset-4 hover:underline"
                 >
                   {value}
                 </a>
               ) : (
-                <p className="mt-5 text-sm font-medium">{value}</p>
+                <p className="mt-5 text-[15px] font-medium text-canvas-foreground">
+                  {value}
+                </p>
               )}
             </div>
           ))}
         </div>
 
-        <div className="mt-14 rounded-xl border border-ink/12 bg-paper p-8">
-          <h2 className="font-display text-xl font-semibold tracking-tight">
+        <div className="mt-16 rounded-[20px] border border-panel-border bg-panel p-8">
+          <h2 className="font-display text-[24px] font-medium">
             Before you write
           </h2>
-          <p className="mt-3 max-w-2xl text-[15px] leading-[1.65] text-ink/70">
+          <p className="mt-3 max-w-130 text-[17px] leading-[1.6] text-canvas-muted">
             Most reports are answered by a quick look at the export itself. The
             detail page for each export lists every file that was captured and
             how many references resolved locally. If a file looks missing,
@@ -102,26 +98,26 @@ export default function Contact() {
           </p>
           <Button
             asChild
-            className="mt-6 cursor-pointer rounded-full bg-ink! px-6 text-cream! hover:bg-ink-soft!"
+            className="mt-6 h-auto cursor-pointer rounded-full bg-canvas-foreground! px-4 py-1.5 text-[15px] font-medium text-canvas! hover:opacity-90!"
           >
             <Link to="/export">Open your exports</Link>
           </Button>
         </div>
       </main>
 
-      <footer className="border-t border-ink/10">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-6 py-10 text-sm text-ink/60 sm:flex-row sm:items-center sm:justify-between">
-          <span className="font-display font-semibold text-ink">
+      <footer className="border-t border-panel-border">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-6 py-10 text-[13px] text-canvas-muted sm:flex-row sm:items-center sm:justify-between">
+          <span className="font-display font-bold text-canvas-foreground">
             Framer Export
           </span>
           <nav className="flex flex-wrap gap-5">
-            <Link to="/terms" className="hover:text-ink">
+            <Link to="/terms" className="hover:text-canvas-foreground">
               Terms of Service
             </Link>
-            <Link to="/privacy" className="hover:text-ink">
+            <Link to="/privacy" className="hover:text-canvas-foreground">
               Privacy Policy
             </Link>
-            <Link to="/contact" className="hover:text-ink">
+            <Link to="/contact" className="hover:text-canvas-foreground">
               Contact
             </Link>
           </nav>

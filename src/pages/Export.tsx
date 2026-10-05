@@ -23,27 +23,33 @@ const STATUS_LABELS: Record<string, string> = {
 function StatusBadge({ status }: { status: string }) {
   if (status === "downloaded") {
     return (
-      <Badge className="rounded-full bg-acid! font-medium text-ink!">
+      <Badge className="rounded-full bg-frame/15 font-medium text-frame">
         {STATUS_LABELS[status]}
       </Badge>
     );
   }
   if (status === "failed") {
     return (
-      <Badge className="rounded-full bg-ink! font-medium text-cream!">
+      <Badge className="rounded-full bg-info-red/15 font-medium text-info-red">
         Failed
       </Badge>
     );
   }
   if (status === "ready") {
     return (
-      <Badge className="rounded-full border-ink/20! bg-transparent! font-medium text-ink!">
+      <Badge
+        variant="outline"
+        className="rounded-full border-canvas-foreground/20! bg-transparent! font-medium text-canvas-foreground!"
+      >
         Ready
       </Badge>
     );
   }
   return (
-    <Badge className="gap-1 rounded-full border-ink/20! bg-transparent! font-medium text-ink/70!">
+    <Badge
+      variant="outline"
+      className="gap-1 rounded-full border-canvas-foreground/20! bg-transparent! font-medium text-canvas-muted!"
+    >
       <Loader2 className="size-3 animate-spin" />
       {STATUS_LABELS[status] ?? status}
     </Badge>
@@ -84,13 +90,11 @@ export default function Export() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
       >
-        <p className="text-sm font-medium uppercase tracking-[0.14em] text-ink/50">
-          Dashboard
-        </p>
-        <h1 className="mt-3 font-display text-[34px] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[42px]">
+        <p className="text-[13px] font-medium text-measure-soft">Dashboard</p>
+        <h1 className="mt-4 font-display text-[clamp(40px,4.6vw,64px)] font-semibold leading-[1.04] tracking-[-0.03em]">
           Your exports
         </h1>
-        <p className="mt-4 max-w-xl text-[15px] leading-[1.55] text-ink/70">
+        <p className="mt-5 max-w-130 text-[17px] leading-[1.6] text-canvas-muted">
           Paste the address of a published Framer site. We collect its pages and
           assets and prepare a single archive you can download.
         </p>
@@ -101,15 +105,15 @@ export default function Export() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.05 }}
         onSubmit={handleSubmit}
-        className="mt-8 flex flex-col gap-3 rounded-xl border border-ink/12 bg-paper p-5 sm:flex-row sm:items-center"
+        className="mt-9 flex flex-col gap-3 rounded-[20px] border border-panel-border bg-panel p-4 sm:flex-row sm:items-center"
       >
         <div className="relative flex-1">
-          <Globe className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink/40" />
+          <Globe className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
           <Input
             value={siteUrl}
             onChange={(event) => setSiteUrl(event.target.value)}
             placeholder="my-studio.framer.website"
-            className="h-11 rounded-lg border-ink/15! bg-cream! pl-9 text-ink! placeholder:text-ink/35!"
+            className="h-11 rounded-[10px] border-panel-border! bg-canvas! pl-10 text-canvas-foreground! placeholder:text-canvas-faint!"
             disabled={submitting}
             aria-label="Published Framer site address"
           />
@@ -117,7 +121,7 @@ export default function Export() {
         <Button
           type="submit"
           disabled={submitting}
-          className="h-11 cursor-pointer gap-2 rounded-full bg-ink! px-6 text-cream! hover:bg-ink-soft!"
+          className="h-11 cursor-pointer rounded-full bg-canvas-foreground! px-4 text-[15px] font-medium text-canvas! hover:opacity-90!"
         >
           {submitting ? (
             <Loader2 className="size-4 animate-spin" />
@@ -130,31 +134,31 @@ export default function Export() {
 
       <div className="mt-12">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold tracking-tight">
-            History
-          </h2>
-          <span className="text-sm text-ink/50">
+          <h2 className="font-display text-[24px] font-medium">History</h2>
+          <span className="text-[13px] text-canvas-faint">
             {exports ? `${exports.length} total` : ""}
           </span>
         </div>
-        <div className="mt-4 h-px bg-ink/12" />
+        <div className="mt-4 h-px bg-panel-border" />
 
         {exports === undefined ? (
-          <div className="flex items-center justify-center py-20 text-ink/40">
+          <div className="flex items-center justify-center py-20 text-canvas-faint">
             <Loader2 className="size-5 animate-spin" />
           </div>
         ) : exports.length === 0 ? (
-          <div className="mt-10 rounded-xl border border-dashed border-ink/20 p-12 text-center">
-            <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-ink text-cream">
+          <div className="mt-10 rounded-[20px] border border-panel-border bg-panel p-12 text-center">
+            <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-pill text-canvas-foreground">
               <Plus className="size-5" />
             </span>
-            <p className="mt-5 font-display text-lg font-semibold">No exports yet</p>
-            <p className="mx-auto mt-2 max-w-sm text-[15px] leading-[1.55] text-ink/60">
+            <p className="mt-5 font-display text-[24px] font-medium">
+              No exports yet
+            </p>
+            <p className="mx-auto mt-2 max-w-sm text-[15px] leading-[1.55] text-canvas-muted">
               Your first export will appear here with its page and asset summary.
             </p>
           </div>
         ) : (
-          <ul className="mt-2 divide-y divide-ink/10">
+          <ul className="mt-2 divide-y divide-panel-border">
             {exports.map((item, index) => (
               <motion.li
                 key={item._id}
@@ -168,14 +172,16 @@ export default function Export() {
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2.5">
-                      <span className="truncate font-medium tracking-tight">
+                      <span className="truncate font-medium">
                         {item.siteName}
                       </span>
                       <StatusBadge status={item.status} />
                     </div>
                     <p
-                      className={`mt-1.5 flex items-start gap-1.5 truncate text-sm ${
-                        item.status === "failed" ? "text-ink/70" : "text-ink/55"
+                      className={`mt-1.5 flex items-start gap-1.5 truncate text-[15px] leading-[1.45] ${
+                        item.status === "failed"
+                          ? "text-info-red"
+                          : "text-canvas-muted"
                       }`}
                     >
                       {item.status === "failed" && item.error && (
@@ -187,10 +193,10 @@ export default function Export() {
                     </p>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className="text-sm text-ink/50">
+                    <span className="text-[13px] text-canvas-faint">
                       {formatDistanceToNow(item.createdAt, { addSuffix: true })}
                     </span>
-                    <ArrowRight className="size-4 text-ink/40 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
+                    <ArrowRight className="size-4 text-canvas-faint transition-transform group-hover:translate-x-0.5 group-hover:text-canvas-foreground" />
                   </div>
                 </Link>
               </motion.li>

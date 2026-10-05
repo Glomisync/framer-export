@@ -20,63 +20,61 @@ const SUGGESTIONS = [
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col bg-cream font-sans text-ink antialiased">
-      <header className="border-b border-ink/10">
-        <div className="mx-auto flex h-16 w-full max-w-5xl items-center px-6">
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex size-7 items-center justify-center rounded-md bg-ink text-xs font-bold text-cream">
-              F
-            </span>
-            <span className="font-display text-[15px] font-semibold tracking-tight">
-              Framer Export
-            </span>
+    <div className="flex min-h-screen flex-col bg-canvas font-sans text-canvas-foreground antialiased">
+      <header className="fixed inset-x-0 top-0 z-50">
+        <div className="absolute inset-0 bg-canvas/80 backdrop-blur-md" />
+        <div className="relative mx-auto flex h-16 w-full max-w-7xl items-center px-6">
+          <Link to="/" className="font-display text-[15px] font-bold">
+            Framer Export
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-6 py-24 text-center">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-center justify-center px-6 pt-32 pb-24 text-center">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45 }}
         >
-          <span className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-paper px-3 py-1 text-xs font-medium text-ink/70">
+          <span className="inline-flex items-center gap-2 rounded-full bg-pill px-3 py-1 text-[11px] font-medium text-canvas-muted">
             <FileArchive className="size-3.5" />
             404
           </span>
 
-          <h1 className="mt-6 font-display text-[34px] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[42px]">
-            This page isn&rsquo;t in the archive
+          <h1 className="mt-6 font-display text-[clamp(40px,5.6vw,82px)] font-bold leading-[0.97] tracking-[-0.04em]">
+            This page isn&rsquo;t
+            <br />
+            in the archive.
           </h1>
-          <p className="mx-auto mt-4 max-w-md text-lg leading-relaxed text-ink/70">
+          <p className="mx-auto mt-6 max-w-130 text-[17px] leading-[1.6] text-canvas-muted">
             The address you followed doesn&rsquo;t exist. It may have moved, or
             the export it pointed to was removed.
           </p>
 
           <Button
             asChild
-            className="mt-9 h-11 cursor-pointer gap-2 rounded-full bg-ink! px-6 text-cream! hover:bg-ink-soft!"
+            className="mt-9 h-auto cursor-pointer rounded-full bg-canvas-foreground! px-4 py-1.5 text-[15px] font-medium text-canvas! hover:opacity-90!"
           >
             <Link to="/">
-              <ArrowLeft className="size-4" />
+              <ArrowLeft className="mr-2 size-4" />
               Back to home
             </Link>
           </Button>
 
-          <div className="mx-auto mt-14 grid max-w-2xl gap-4 text-left sm:grid-cols-2">
+          <div className="mx-auto mt-16 grid max-w-3xl gap-10 text-left sm:grid-cols-2">
             {SUGGESTIONS.map(({ icon: Icon, label, body, to }) => (
               <Link
                 key={to}
                 to={to}
-                className="group rounded-xl border border-ink/12 bg-paper p-6 transition-colors hover:border-ink/25"
+                className="group border-t border-panel-border pt-5 transition-colors hover:border-canvas-foreground/30"
               >
-                <span className="flex size-9 items-center justify-center rounded-full bg-ink text-cream">
+                <span className="flex size-9 items-center justify-center rounded-full bg-pill text-canvas-foreground">
                   <Icon className="size-4" />
                 </span>
-                <p className="mt-4 font-display text-lg font-semibold tracking-tight">
+                <p className="mt-4 font-display text-[24px] font-medium">
                   {label}
                 </p>
-                <p className="mt-1.5 text-[15px] leading-[1.55] text-ink/65">
+                <p className="mt-2 text-[15px] leading-[1.55] text-canvas-muted">
                   {body}
                 </p>
               </Link>
@@ -85,8 +83,8 @@ export default function NotFound() {
         </motion.div>
       </main>
 
-      <footer className="border-t border-ink/10">
-        <div className="mx-auto flex w-full max-w-5xl items-center px-6 py-8 text-sm text-ink/50">
+      <footer className="border-t border-panel-border">
+        <div className="mx-auto flex max-w-7xl items-center px-6 py-8 text-[13px] text-canvas-faint">
           © {new Date().getFullYear()} Framer Export
         </div>
       </footer>

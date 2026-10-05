@@ -29,8 +29,8 @@ const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 // Simple loading fallback for route transitions
 function RouteLoading() {
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="animate-pulse text-muted-foreground">Loading...</div>
+    <div className="min-h-screen flex items-center justify-center bg-canvas">
+      <div className="animate-pulse text-canvas-faint">Loading...</div>
     </div>
   );
 }
@@ -71,33 +71,33 @@ class RootErrorBoundary extends React.Component<
   }
   render() {if (this.state.hasError) {
         return (
-          <div className="flex min-h-screen items-center justify-center bg-cream p-6 font-sans text-ink antialiased">
-            <div className="w-full max-w-md rounded-xl border border-ink/12 bg-paper p-8 text-center">
-              <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-ink text-cream">
+          <div className="flex min-h-screen items-center justify-center bg-canvas p-6 font-sans text-canvas-foreground antialiased">
+            <div className="w-full max-w-md rounded-[20px] border border-panel-border bg-panel p-8 text-center">
+              <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-info-red/15 text-info-red">
                 <AlertTriangle className="size-5" />
               </span>
-              <h1 className="mt-6 font-display text-xl font-semibold tracking-tight">
+              <h1 className="mt-6 font-display text-[24px] font-medium tracking-[-0.02em]">
                 Something went wrong
               </h1>
-              <p className="mt-2 text-[15px] leading-[1.55] text-ink/70">
+              <p className="mt-2 text-[15px] leading-[1.55] text-canvas-muted">
                 The app hit an unexpected error. Reloading usually clears it.
               </p>
-              <p className="mt-3 break-words text-xs text-ink/50">
+              <p className="mt-3 break-words text-[13px] text-canvas-faint">
                 {this.state.message}
               </p>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="mt-7 h-11 w-full cursor-pointer rounded-full bg-ink px-6 text-cream transition-colors hover:bg-ink-soft"
+                className="mt-7 h-auto w-full cursor-pointer rounded-full bg-canvas-foreground px-4 py-2 text-[15px] font-medium text-canvas transition-opacity hover:opacity-90"
               >
                 Reload the page
               </button>
               {this.state.stack && (
                 <details className="mt-5 text-left">
-                  <summary className="cursor-pointer text-xs text-ink/50">
+                  <summary className="cursor-pointer text-[13px] text-canvas-faint">
                     Technical details
                   </summary>
-                  <pre className="mt-2 max-h-40 overflow-auto rounded border border-ink/12 bg-cream p-2 text-[10px] leading-4 text-ink/60">
+                  <pre className="mt-2 max-h-40 overflow-auto rounded-[10px] border border-panel-border bg-canvas p-3 font-mono text-[11px] leading-4 text-canvas-muted">
                     {this.state.stack}
                   </pre>
                 </details>

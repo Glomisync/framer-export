@@ -109,52 +109,49 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-cream font-sans text-ink antialiased">
+    <div className="min-h-screen flex flex-col bg-canvas font-sans text-canvas-foreground antialiased">
 
       {/* Auth Content */}
       <div className="flex-1 flex items-center justify-center px-6 py-12">
         <div className="flex items-center justify-center h-full flex-col">
-        <Card className="min-w-[350px] rounded-xl border-ink/12 bg-paper pb-0 shadow-none">
+        <Card className="min-w-[350px] rounded-[20px] border-panel-border bg-panel pb-0 shadow-none">
           {step === "signIn" ? (
             <>
               <CardHeader className="text-center">
               <div className="flex justify-center">
-                    <span
-                      className="mx-auto mb-4 mt-4 flex size-12 cursor-pointer items-center justify-center rounded-full bg-ink text-sm font-bold text-cream"
+                    <button
+                      type="button"
+                      aria-label="Back to Framer Export home"
+                      className="mx-auto mb-4 mt-4 flex size-11 cursor-pointer items-center justify-center rounded-full bg-pill font-display text-[15px] font-bold text-canvas-foreground transition-colors hover:bg-pill-hover"
                       onClick={() => navigate("/")}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") navigate("/");
-                      }}
                     >
                       F
-                    </span>
+                    </button>
                   </div>
-                <CardTitle className="font-display text-xl font-semibold tracking-tight">Get Started</CardTitle>
-                <CardDescription>
+                <CardTitle className="font-display text-[24px] font-medium tracking-[-0.02em]">Get Started</CardTitle>
+                <CardDescription className="text-canvas-muted">
                   Enter your email to log in or sign up
                 </CardDescription>
               </CardHeader>
               <form onSubmit={handleEmailSubmit}>
                 <CardContent>
                   
-                  <div className="relative flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <div className="relative flex-1">
-                      <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Mail className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-canvas-faint" />
                       <Input
                         name="email"
                         placeholder="name@example.com"
                         type="email"
-                        className="pl-9"
+                        className="h-11 rounded-[10px] border-panel-border! bg-canvas! pl-10 text-canvas-foreground! placeholder:text-canvas-faint!"
                         disabled={isLoading}
                         required
                       />
                     </div>
                     <Button
                       type="submit"
-                      variant="outline"
                       size="icon"
+                      className="size-11 shrink-0 cursor-pointer rounded-full bg-canvas-foreground! text-canvas! hover:opacity-90!"
                       disabled={isLoading}
                     >
                       {isLoading ? (
@@ -165,29 +162,29 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     </Button>
                   </div>
                   {error && (
-                    <p className="mt-2 text-sm text-destructive">{error}</p>
+                    <p className="mt-2 text-[13px] text-destructive">{error}</p>
                   )}
                   
                   <div className="mt-4">
                     <div className="relative">
                       <div className="absolute inset-0 flex items-center">
-                        <span className="w-full border-t" />
+                        <span className="w-full border-t border-panel-border" />
                       </div>
-                      <div className="relative flex justify-center text-xs uppercase">
-                        <span className="bg-background px-2 text-muted-foreground">
+                      <div className="relative flex justify-center text-[11px] uppercase">
+                        <span className="bg-panel px-2 text-canvas-faint">
                           Or
                         </span>
                       </div>
                     </div>
-                    
+
                     <Button
                       type="button"
-                      variant="outline"
-                      className="w-full mt-4"
+                      variant="secondary"
+                      className="mt-4 h-11 w-full cursor-pointer rounded-full bg-pill! text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
                       onClick={handleGuestLogin}
                       disabled={isLoading}
                     >
-                      <UserX className="mr-2 h-4 w-4" />
+                      <UserX className="mr-2 size-4" />
                       Continue as Guest
                     </Button>
                   </div>
@@ -197,8 +194,8 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
           ) : (
             <>
               <CardHeader className="text-center mt-4">
-                <CardTitle>Check your email</CardTitle>
-                <CardDescription>
+                <CardTitle className="font-display text-[24px] font-medium tracking-[-0.02em]">Check your email</CardTitle>
+                <CardDescription className="text-canvas-muted">
                   We've sent a code to {step.email}
                 </CardDescription>
               </CardHeader>
@@ -231,15 +228,15 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     </InputOTP>
                   </div>
                   {error && (
-                    <p className="mt-2 text-sm text-destructive text-center">
+                    <p className="mt-2 text-center text-[13px] text-destructive">
                       {error}
                     </p>
                   )}
-                  <p className="text-sm text-muted-foreground text-center mt-4">
+                  <p className="mt-4 text-center text-[13px] text-canvas-muted">
                     Didn't receive a code?{" "}
                     <Button
                       variant="link"
-                      className="p-0 h-auto"
+                      className="h-auto cursor-pointer p-0 text-canvas-foreground!"
                       onClick={() => setStep("signIn")}
                     >
                       Try again
@@ -249,18 +246,16 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                 <CardFooter className="flex-col gap-2">
                   <Button
                     type="submit"
-                    className="w-full"
+                    className="h-auto w-full cursor-pointer rounded-full bg-canvas-foreground! px-4 py-2 text-[15px] font-medium text-canvas! hover:opacity-90!"
                     disabled={isLoading || otp.length !== 6}
                   >
-                    {isLoading ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {isLoading ? (<><Loader2 className="mr-2 size-4 animate-spin" />
                         Verifying...
                       </>
                     ) : (
                       <>
                         Verify code
-                        <ArrowRight className="ml-2 h-4 w-4" />
+                        <ArrowRight className="ml-2 size-4" />
                       </>
                     )}
                   </Button>
@@ -269,7 +264,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     variant="ghost"
                     onClick={() => setStep("signIn")}
                     disabled={isLoading}
-                    className="w-full"
+                    className="w-full cursor-pointer rounded-full text-canvas-muted! hover:bg-pill hover:text-canvas-foreground!"
                   >
                     Use different email
                   </Button>
@@ -278,13 +273,13 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             </>
           )}
 
-          <div className="py-4 px-6 text-xs text-center text-ink/50 bg-paper border-t border-ink/10 rounded-b-xl">
+          <div className="rounded-b-[20px] border-t border-panel-border bg-canvas/40 px-6 py-4 text-center text-[13px] text-canvas-faint">
             Secured by{" "}
             <a
               href="https://freebuff.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline hover:text-primary transition-colors"
+              className="text-canvas-foreground underline-offset-4 transition-colors hover:underline"
             >
               freebuff.com
             </a>

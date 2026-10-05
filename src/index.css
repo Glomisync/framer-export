@@ -41,88 +41,112 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Brand palette for the marketing site: warm paper, near-black ink,
-     and a single acid-yellow accent used sparingly for emphasis. */
-  --color-ink: #1a1a1c;
-  --color-ink-soft: #2c2e29;
-  --color-cream: #f9f7e2;
-  --color-paper: #f8f8f3;
-  --color-sand: #ebe9d2;
-  --color-acid: #fffe54;
+  /* Raylight palette, lifted verbatim from the design's compiled CSS.
+     The page is a pure-black canvas; surfaces step up through #1d1d1d and
+     #0f0f10, and a single pink is reserved for emphasis. */
+  --color-canvas: #000000;
+  --color-canvas-foreground: #ffffff;
+  --color-canvas-muted: #999999;
+  --color-canvas-faint: #666666;
+
+  --color-pill: #1d1d1d;
+  --color-pill-hover: #2a2a2a;
+
+  --color-panel: #0f0f10;
+  --color-panel-border: #1f1f21;
+
+  --color-select: #0c8ce9;
+  --color-frame: #4cd964;
+  --color-info-red: #eb5758;
+
+  /* oklch(64% .26 5.5) -> #ff0075, the design's measure/accent pink. */
+  --color-measure: #ff0075;
+  --color-measure-soft: #ff23bd;
+
+  --color-brand-blue: #4d49fc;
+  --color-brand-purple: #9747ff;
+  --color-brand-cyan: #05a2c2;
+  --color-brand-green: #13ae5c;
+  --color-brand-orange: #ff5c17;
+
+  --color-gold: #f5c451;
+  --color-gold-bright: #fff3cf;
 
   /* Display face for headlines, body face for everything else. */
-  --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "General Sans", "Manrope Variable", "Manrope", ui-sans-serif,
+    system-ui, sans-serif;
+  --font-sans: "Manrope Variable", "Manrope", ui-sans-serif, system-ui,
+    sans-serif;
 }
 
 /* CHANGE VALUES FOR THEME */
+/* The product is a dark, black-canvas tool, so the base tokens live on
+   :root directly rather than waiting for a .dark ancestor. Values are the
+   design's own dark ramp: background #111111, canvas #000000, card #18181b. */
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #18181b;
+  --card-foreground: #ffffff;
+  --popover: #18181b;
+  --popover-foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --secondary: #27272a;
+  --secondary-foreground: #ffffff;
+  --muted: #27272a;
+  --muted-foreground: #999999;
+  --accent: #27272a;
+  --accent-foreground: #ffffff;
+  --destructive: #eb5758;
+  --border: #1f1f21;
+  --input: #18181b;
+  --ring: #54545d;
+  --chart-1: #ff0075;
+  --chart-2: #9747ff;
+  --chart-3: #4d49fc;
+  --chart-4: #05a2c2;
+  --chart-5: #13ae5c;
+  --sidebar: #0f0f10;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #4d49fc;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #27272a;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1f1f21;
+  --sidebar-ring: #54545d;
 }
 
+/* The product is dark-only, so `.dark` must not reintroduce the stock
+   shadcn light-inverted ramp. It mirrors the base tokens. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #18181b;
+  --card-foreground: #ffffff;
+  --popover: #18181b;
+  --popover-foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --secondary: #27272a;
+  --secondary-foreground: #ffffff;
+  --muted: #27272a;
+  --muted-foreground: #999999;
+  --accent: #27272a;
+  --accent-foreground: #ffffff;
+  --destructive: #eb5758;
+  --border: #1f1f21;
+  --input: #18181b;
+  --ring: #54545d;
+  --sidebar: #0f0f10;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #4d49fc;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #27272a;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1f1f21;
+  --sidebar-ring: #54545d;
 }
 
 @layer base {
@@ -136,9 +160,9 @@
   [role="button"]:not([disabled]) {
     cursor: pointer;
   }
-  /* Brand focus ring so keyboard navigation stays visible on cream. */
+  /* Focus ring tuned for the black canvas. */
   :focus-visible {
-    outline: 2px solid #1a1a1c;
+    outline: 2px solid #ffffff;
     outline-offset: 2px;
   }
 }
