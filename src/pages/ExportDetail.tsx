@@ -267,7 +267,7 @@ export default function ExportDetail() {
         )}
 
         {/* File lists */}
-        <div className="mt-10 grid gap-10 md:grid-cols-2">
+        <div className="mt-16 grid gap-10 md:grid-cols-2">
           {[
             { title: "Pages", items: pages, scroll: false },
             { title: "Assets", items: assets, scroll: true },

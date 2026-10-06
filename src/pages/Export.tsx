@@ -132,7 +132,7 @@ export default function Export() {
         </Button>
       </motion.form>
 
-      <div className="mt-12">
+      <div className="mt-16">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-[24px] font-medium">History</h2>
           <span className="text-[13px] text-canvas-faint">

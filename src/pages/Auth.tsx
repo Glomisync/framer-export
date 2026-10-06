@@ -113,8 +113,8 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
 
       {/* Auth Content */}
       <div className="flex-1 flex items-center justify-center px-6 py-12">
-        <div className="flex items-center justify-center h-full flex-col">
-        <Card className="min-w-[350px] rounded-[20px] border-panel-border bg-panel pb-0 shadow-none">
+        <div className="flex h-full w-full flex-col items-center justify-center">
+        <Card className="w-full max-w-[350px] rounded-[20px] border-panel-border bg-panel pb-0 shadow-none">
           {step === "signIn" ? (
             <>
               <CardHeader className="text-center">

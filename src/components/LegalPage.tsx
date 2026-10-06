@@ -48,7 +48,7 @@ export function LegalPage({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-6 pb-24 pt-32">
+      <main className="mx-auto w-full max-w-7xl px-6 pb-32 pt-32 md:pb-44 md:pt-40">
         <div className="grid gap-12 lg:grid-cols-[220px_1fr]">
           {/* Contents */}
           <aside className="lg:sticky lg:top-24 lg:self-start">
@@ -81,7 +81,7 @@ export function LegalPage({
               {intro}
             </p>
 
-            <div className="mt-14 space-y-12">
+            <div className="mt-16 space-y-12">
               {sections.map((section) => (
                 <section
                   key={section.id}

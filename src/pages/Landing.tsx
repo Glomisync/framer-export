@@ -413,7 +413,7 @@ export default function Landing() {
         </section>
 
         {/* Captured file types */}
-        <section className="bg-canvas pt-24 md:pt-32">
+        <section className="bg-canvas pt-14 pb-20 md:pb-30">
           <div className="mx-auto max-w-7xl px-6">
             <motion.p
               {...fadeUp}
@@ -439,12 +439,12 @@ export default function Landing() {
         </section>
 
         {/* Proof */}
-        <section className="mx-auto w-full max-w-7xl px-6 py-24 md:py-36">
+        <section className="mx-auto w-full max-w-7xl px-6 py-20 md:py-30">
           <SectionHeading eyebrow="Proof of impact" title={<>Results that speak for themselves.</>}>
             A real export, measured on a real multi-page Framer site.
           </SectionHeading>
 
-          <div className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-16 md:mt-24 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
             {STATS.map((stat) => (
               <motion.div
                 key={stat.label}
@@ -470,7 +470,7 @@ export default function Landing() {
           id="compare"
           className="scroll-mt-20 border-y border-panel-border bg-panel/40"
         >
-          <div className="mx-auto w-full max-w-7xl px-6 py-24 md:py-36">
+          <div className="mx-auto w-full max-w-7xl px-6 py-20 md:py-30">
             <SectionHeading
               eyebrow="Comparison"
               title={<>Stop saving pages one at a time.</>}
@@ -481,7 +481,7 @@ export default function Landing() {
 
             <motion.div
               {...fadeUp}
-              className="mt-14 overflow-hidden rounded-[10px] border border-panel-border bg-canvas"
+              className="mt-16 md:mt-24 overflow-hidden rounded-[10px] border border-panel-border bg-canvas"
             >
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-[15px]">
@@ -525,7 +525,7 @@ export default function Landing() {
         {/* Features */}
         <section
           id="included"
-          className="scroll-mt-20 mx-auto w-full max-w-7xl px-6 py-24 md:py-36"
+          className="scroll-mt-20 mx-auto w-full max-w-7xl px-6 py-20 md:py-30"
         >
           <SectionHeading
             eyebrow="Everything included"
@@ -535,7 +535,7 @@ export default function Landing() {
             site goes next.
           </SectionHeading>
 
-          <div className="mt-14 grid gap-10 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-16 md:mt-24 grid gap-10 md:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((feature) => (
               <motion.div
                 key={feature.title}
@@ -558,13 +558,13 @@ export default function Landing() {
           id="how"
           className="scroll-mt-20 border-y border-panel-border bg-panel/40"
         >
-          <div className="mx-auto w-full max-w-7xl px-6 py-24 md:py-36">
+          <div className="mx-auto w-full max-w-7xl px-6 py-20 md:py-30">
             <SectionHeading
               eyebrow="How it works"
               title={<>Deep crawl. One archive. Minutes.</>}
             />
 
-            <div className="mt-14 grid gap-10 md:grid-cols-3">
+            <div className="mt-16 md:mt-24 grid gap-10 md:grid-cols-3">
               {STEPS.map((step, index) => (
                 <motion.div
                   key={step.title}
@@ -588,7 +588,7 @@ export default function Landing() {
 
         {/* Benefits band */}
         <section className="bg-canvas">
-          <div className="mx-auto grid w-full max-w-7xl gap-12 px-6 py-24 md:py-36 lg:grid-cols-2 lg:items-center">
+          <div className="mx-auto grid w-full max-w-7xl gap-16 px-6 py-20 md:py-30 lg:grid-cols-2 lg:items-center">
             <motion.div {...fadeUp}>
               <p className="text-[13px] font-medium text-measure-soft">
                 The Framer Export difference
@@ -615,7 +615,7 @@ export default function Landing() {
         </section>
 
         {/* Testimonial */}
-        <section className="mx-auto w-full max-w-7xl px-6 py-24 md:py-36">
+        <section className="mx-auto w-full max-w-7xl px-6 py-20 md:py-30">
           <motion.figure
             {...fadeUp}
             className="mx-auto max-w-3xl rounded-[20px] border border-panel-border bg-panel p-10 text-center"
@@ -637,14 +637,14 @@ export default function Landing() {
           id="pricing"
           className="scroll-mt-20 border-y border-panel-border bg-panel/40"
         >
-          <div className="mx-auto w-full max-w-7xl px-6 py-24 md:py-36">
+          <div className="mx-auto w-full max-w-7xl px-6 py-20 md:py-30">
             <SectionHeading
               centered
               eyebrow="Pricing"
               title={<>One export. One view. Nothing hidden.</>}
             />
 
-            <div className="mx-auto mt-14 grid max-w-3xl gap-4 sm:grid-cols-2">
+            <div className="mx-auto mt-16 md:mt-24 grid max-w-3xl gap-4 sm:grid-cols-2">
               {PRICING.map((plan) => (
                 <motion.div
                   key={plan.name}
@@ -700,7 +700,7 @@ export default function Landing() {
         </section>
 
         {/* Final CTA */}
-        <section className="relative flex flex-col items-center overflow-hidden bg-canvas px-6 pt-24 pb-0 text-center">
+        <section className="relative flex flex-col items-center overflow-hidden bg-canvas px-6 pt-20 md:pt-30 pb-0 text-center">
           <motion.h2
             {...fadeUp}
             className="z-5 font-display text-[clamp(40px,5.6vw,82px)] font-bold leading-[0.97] tracking-[-0.04em]"

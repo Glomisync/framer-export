@@ -43,7 +43,7 @@ export function AppShell({ children, email, actions }: AppShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-6 pb-24 pt-32">{children}</main>
+      <main className="mx-auto w-full max-w-7xl px-6 pb-32 pt-32 md:pb-44 md:pt-40">{children}</main>
 
       <footer className="border-t border-panel-border">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-6 py-10 text-[13px] text-canvas-muted sm:flex-row sm:items-center sm:justify-between">

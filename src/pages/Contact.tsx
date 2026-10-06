@@ -45,7 +45,7 @@ export default function Contact() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-6 pb-24 pt-32">
+      <main className="mx-auto w-full max-w-7xl px-6 pb-32 pt-32 md:pb-44 md:pt-40">
         <p className="text-[13px] font-medium text-measure-soft">Contact</p>
         <h1 className="mt-4 max-w-3xl font-display text-[clamp(40px,4.6vw,64px)] font-semibold leading-[1.04] tracking-[-0.03em]">
           Talk to a person.
@@ -55,7 +55,7 @@ export default function Contact() {
           get a real answer.
         </p>
 
-        <div className="mt-14 grid gap-10 md:grid-cols-3">
+        <div className="mt-16 md:mt-24 grid gap-10 md:grid-cols-3">
           {CHANNELS.map(({ icon: Icon, title, body, value, href }) => (
             <div
               key={title}
