@@ -71,6 +71,20 @@ export const createExport = mutation({
     const siteName =
       parsed.hostname.replace(/^www\./, "") || "framer-site";
 
+    // Only sites this account has proven it owns may be exported. Verification
+    // is remembered per site, so this passes silently after the first success.
+    const origin = parsed.origin;
+    const verification = await ctx.db
+      .query("siteVerifications")
+      .withIndex("by_user_origin", (q) =>
+        q.eq("userId", userId).eq("origin", origin),
+      )
+      .unique();
+
+    if (verification?.status !== "verified") {
+      throw new Error("Verify that you own this site before exporting it.");
+    }
+
     // Pro accounts may keep up to MAX_STORED_ARCHIVES archives. When the limit
     // is reached, clear the oldest stored archive so there is room for this one.
     if (isPro) {

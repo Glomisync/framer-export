@@ -76,6 +76,27 @@ const schema = defineSchema(
     })
       .index("by_user", ["userId"])
       .index("by_createdAt", ["createdAt"]),
+
+    // one row per (user, site origin) ownership verification.
+    // A site is verified once and remembered, so later exports skip the check.
+    siteVerifications: defineTable({
+      // The signed-in user who claimed the site.
+      userId: v.string(),
+      // The site's origin, e.g. https://my-studio.framer.website
+      origin: v.string(),
+      // The address the user first submitted.
+      siteUrl: v.string(),
+      // Human-friendly site name, derived from the host.
+      siteName: v.string(),
+      // The code the user publishes on their own site to prove ownership.
+      token: v.string(),
+      // pending until that code is actually found on the live site.
+      status: v.union(v.literal("pending"), v.literal("verified")),
+      createdAt: v.number(),
+      verifiedAt: v.optional(v.number()),
+    })
+      .index("by_user_origin", ["userId", "origin"])
+      .index("by_user", ["userId"]),
   },
   {
     schemaValidation: false,

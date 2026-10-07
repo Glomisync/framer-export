@@ -15,17 +15,22 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useAuth } from "@/hooks/use-auth";
+import { useAction, useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { formatDistanceToNow } from "date-fns";
-import { useMutation, useQuery } from "convex/react";
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowRight,
+  CheckCircle2,
+  Copy,
   Globe,
   Loader2,
   Plus,
+  Search,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { motion } from "framer-motion";
 import { useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -37,6 +42,9 @@ const STATUS_LABELS: Record<string, string> = {
   failed: "Failed",
   downloaded: "Downloaded",
 };
+
+/** What the last site check found, straight from the Convex action. */
+type Inspection = FunctionReturnType<typeof api.verifySite.inspectSite>;
 
 function StatusBadge({ status }: { status: string }) {
   if (status === "downloaded") {
@@ -74,37 +82,134 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+/** The publishing code, with a copy button. */
+function VerificationCode({ token }: { token: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(token);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Copy failed — select the code and copy it manually.");
+    }
+  };
+
+  return (
+    <div className="mt-4 flex items-center gap-2 rounded-[12px] border border-panel-border bg-canvas p-2 pl-4">
+      <code className="min-w-0 flex-1 truncate font-mono text-[15px] tracking-[0.06em] text-canvas-foreground">
+        {token}
+      </code>
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={handleCopy}
+        className="h-9 shrink-0 cursor-pointer rounded-full px-3 text-[13px] text-canvas-muted! hover:bg-pill hover:text-canvas-foreground!"
+      >
+        {copied ? (
+          <CheckCircle2 className="mr-1.5 size-4 text-frame" />
+        ) : (
+          <Copy className="mr-1.5 size-4" />
+        )}
+        {copied ? "Copied" : "Copy"}
+      </Button>
+    </div>
+  );
+}
+
 export default function Export() {
   const { user } = useAuth();
   const exports = useQuery(api.exports.listExports, {});
   const plan = useQuery(api.exports.myPlan, {});
+  const inspectSite = useAction(api.verifySite.inspectSite);
+  const verifySiteOwnership = useAction(api.verifySite.verifySiteOwnership);
   const createExport = useMutation(api.exports.createExport);
   const deleteExport = useMutation(api.exports.deleteExport);
   const [siteUrl, setSiteUrl] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [inspecting, setInspecting] = useState(false);
+  const [result, setResult] = useState<Inspection | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{
     id: Id<"exports">;
     siteName: string;
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const busy = inspecting || verifying || exporting;
+
+  /** Step 1 — load the address and decide whether it is a Framer site. */
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = siteUrl.trim();
-    if (!value || submitting) return;
-    setSubmitting(true);
+    if (!value || busy) return;
+
+    setInspecting(true);
+    setResult(null);
+    setVerifyError(null);
+
     try {
-      await createExport({ siteUrl: value });
+      setResult(await inspectSite({ siteUrl: value }));
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "We could not check that site.",
+      );
+    } finally {
+      setInspecting(false);
+    }
+  };
+
+  /** Start the build for a site we know this account owns. */
+  const startExport = async (origin: string, siteName: string) => {
+    setExporting(true);
+    try {
+      await createExport({ siteUrl: origin });
       setSiteUrl("");
+      setResult(null);
       toast("Export started", {
-        description: "We are gathering your pages and assets now.",
+        description: `${siteName} is being gathered now.`,
       });
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "The export could not be started.",
+        error instanceof Error
+          ? error.message
+          : "The export could not be started.",
       );
     } finally {
-      setSubmitting(false);
+      setExporting(false);
+    }
+  };
+
+  /** Step 2 — crawl the live site for the published code. */
+  const handleVerify = async () => {
+    if (!result || result.kind !== "needs-verification" || busy) return;
+
+    const { origin, siteName } = result;
+    setVerifying(true);
+    setVerifyError(null);
+
+    try {
+      const outcome = await verifySiteOwnership({ origin });
+
+      if (outcome.verified) {
+        toast("Site verified", {
+          description: `${siteName} is yours — starting the export.`,
+        });
+        setResult(null);
+        await startExport(origin, siteName);
+      } else {
+        setVerifyError(
+          "We could not find your code on the site yet. Publish the page, then try again.",
+        );
+      }
+    } catch (error) {
+      setVerifyError(
+        error instanceof Error ? error.message : "We could not verify that site.",
+      );
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -167,23 +272,160 @@ export default function Export() {
             onChange={(event) => setSiteUrl(event.target.value)}
             placeholder="my-studio.framer.website"
             className="h-11 rounded-[10px] border-panel-border! bg-canvas! pl-10 text-canvas-foreground! placeholder:text-canvas-faint!"
-            disabled={submitting}
+            disabled={busy}
             aria-label="Published Framer site address"
           />
         </div>
         <Button
           type="submit"
-          disabled={submitting}
+          disabled={busy}
           className="h-11 cursor-pointer rounded-full bg-canvas-foreground! px-4 text-[15px] font-medium text-canvas! hover:opacity-90!"
         >
-          {submitting ? (
+          {inspecting ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
-            <Plus className="size-4" />
+            <Search className="size-4" />
           )}
-          Export site
+          Check site
         </Button>
       </motion.form>
+
+      {result && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+          className="mt-3 rounded-[20px] border border-panel-border bg-panel p-5 sm:p-6"
+        >
+          {result.kind === "not-framer" && (
+            <div className="flex gap-4">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-info-red/15 text-info-red">
+                <AlertTriangle className="size-5" />
+              </span>
+              <div>
+                <h2 className="font-display text-[20px] font-medium">
+                  That is not a Framer site
+                </h2>
+                <p className="mt-2 text-[15px] leading-[1.55] text-canvas-muted">
+                  <span className="text-canvas-foreground">
+                    {result.siteName}
+                  </span>{" "}
+                  loaded, but nothing on the page was published by Framer. We
+                  only export sites built with Framer, so this address cannot be
+                  exported.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {result.kind === "unreachable" && (
+            <div className="flex gap-4">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-info-red/15 text-info-red">
+                <AlertTriangle className="size-5" />
+              </span>
+              <div>
+                <h2 className="font-display text-[20px] font-medium">
+                  We could not reach that site
+                </h2>
+                <p className="mt-2 text-[15px] leading-[1.55] text-canvas-muted">
+                  <span className="text-canvas-foreground">
+                    {result.siteName}
+                  </span>{" "}
+                  did not answer. Check that the address is right and that the
+                  site is published, then try again.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {result.kind === "needs-verification" && (
+            <div className="flex gap-4">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-measure-soft/15 text-measure-soft">
+                <ShieldCheck className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-[20px] font-medium">
+                  Confirm {result.siteName} is yours
+                </h2>
+                <p className="mt-2 text-[15px] leading-[1.55] text-canvas-muted">
+                  This is a Framer site. Before exporting it, prove you own it by
+                  publishing the code below on one of its pages.
+                </p>
+
+                <ol className="mt-4 space-y-2 text-[15px] leading-[1.55] text-canvas-muted">
+                  <li className="flex gap-2.5">
+                    <span className="text-canvas-faint">1.</span>
+                    Open your Framer project and add a new page.
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="text-canvas-faint">2.</span>
+                    Paste this code into a text element on that page.
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="text-canvas-faint">3.</span>
+                    Publish the page — it can stay hidden from your menu — then
+                    verify below.
+                  </li>
+                </ol>
+
+                <VerificationCode token={result.token} />
+
+                {verifyError && (
+                  <p className="mt-3 flex items-start gap-2 text-[13px] text-info-red">
+                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                    {verifyError}
+                  </p>
+                )}
+
+                <Button
+                  type="button"
+                  onClick={() => void handleVerify()}
+                  disabled={busy}
+                  className="mt-4 h-11 w-full cursor-pointer rounded-full bg-canvas-foreground! px-4 text-[15px] font-medium text-canvas! hover:opacity-90! sm:w-auto"
+                >
+                  {verifying ? (
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="mr-2 size-4" />
+                  )}
+                  {verifying ? "Checking your site…" : "Verify ownership"}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {result.kind === "verified" && (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex gap-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-frame/15 text-frame">
+                  <CheckCircle2 className="size-5" />
+                </span>
+                <div>
+                  <h2 className="font-display text-[20px] font-medium">
+                    {result.siteName} is verified
+                  </h2>
+                  <p className="mt-2 text-[15px] leading-[1.55] text-canvas-muted">
+                    This site is yours — no further checks are needed for it.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                onClick={() => void startExport(result.origin, result.siteName)}
+                disabled={busy}
+                className="h-11 shrink-0 cursor-pointer rounded-full bg-canvas-foreground! px-4 text-[15px] font-medium text-canvas! hover:opacity-90!"
+              >
+                {exporting ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                ) : (
+                  <Plus className="mr-2 size-4" />
+                )}
+                Export site
+              </Button>
+            </div>
+          )}
+        </motion.div>
+      )}
 
       <div className="mt-16">
         <div className="flex items-center justify-between">
