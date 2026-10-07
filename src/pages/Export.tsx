@@ -33,6 +33,7 @@ import {
   ShieldOff,
   Trash2,
 } from "lucide-react";
+import { SquareLoader } from "@/components/ui/square-loader";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -322,16 +323,19 @@ export default function Export() {
         onSubmit={handleSubmit}
         className="mt-6 flex flex-col gap-3 rounded-[20px] border border-panel-border bg-panel p-4 sm:flex-row sm:items-center"
       >
-        <div className="relative flex-1">
+        <div className="relative flex-1 flex items-center gap-3 rounded-[10px] border border-panel-border bg-canvas p-2">
           <Globe className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
           <Input
             value={siteUrl}
             onChange={(event) => setSiteUrl(event.target.value)}
             placeholder="my-studio.framer.website"
-            className="h-11 rounded-[10px] border-panel-border! bg-canvas! pl-10 text-canvas-foreground! placeholder:text-canvas-faint!"
+            className="h-11 rounded-[10px] border-panel-border! bg-canvas! pl-10 text-canvas-foreground! placeholder:text-canvas-faint! border-0!"
             disabled={busy}
             aria-label="Published Framer site address"
           />
+          {inspecting && (
+            <SquareLoader className="ml-auto shrink-0" />
+          )}
         </div>
         <Button
           type="submit"
@@ -339,7 +343,7 @@ export default function Export() {
           className="h-11 cursor-pointer rounded-full bg-canvas-foreground! px-4 text-[15px] font-medium text-canvas! hover:opacity-90!"
         >
           {inspecting ? (
-            <Loader2 className="size-4 animate-spin" />
+            <SquareLoader className="h-[14px] w-[14px] shrink-0" />
           ) : (
             <Search className="size-4" />
           )}

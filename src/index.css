@@ -154,6 +154,20 @@
   * {
     @apply border-border outline-ring/50;
   }
+
+  /* The 3×3 square loader used in the dashboard’s slow check / verify states. */
+  @keyframes square-pulse {
+    from {
+      opacity: 0.08;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .animate-square-pulse {
+    animation: square-pulse 675ms ease-in-out infinite alternate;
+  }
   body {
     @apply bg-background text-foreground;
   }

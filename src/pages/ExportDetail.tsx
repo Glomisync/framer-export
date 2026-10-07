@@ -13,10 +13,10 @@ import {
   ExternalLink,
   FileArchive,
   Link2,
-  Loader2,
   ShieldCheck,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { SquareLoader } from "@/components/ui/square-loader";
 import { useMemo } from "react";
 import { Link, useParams } from "react-router";
 
@@ -50,7 +50,7 @@ export default function ExportDetail() {
     return (
       <AppShell>
         <div className="flex items-center justify-center py-24 text-canvas-faint">
-          <Loader2 className="size-5 animate-spin" />
+          <SquareLoader className="h-[24px] w-[24px]" />
         </div>
       </AppShell>
     );
@@ -166,7 +166,7 @@ export default function ExportDetail() {
             </div>
           ) : (
             <div className="flex items-start gap-3">
-              <Loader2 className="mt-0.5 size-5 shrink-0 animate-spin text-canvas-faint" />
+              <SquareLoader className="mt-0.5 shrink-0 h-[18px] w-[18px] text-canvas-faint" />
               <div>
                 <p className="font-medium">Building your export</p>
                 <p className="mt-1 text-[15px] leading-[1.55] text-canvas-muted">

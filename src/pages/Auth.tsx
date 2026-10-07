@@ -14,8 +14,9 @@ import {
   InputOTPGroup,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
+import { SquareLoader } from "@/components/ui/square-loader";
 import { useAuth } from "@/hooks/use-auth";
-import { ArrowRight, Loader2, Mail } from "lucide-react";
+import { ArrowRight, Mail } from "lucide-react";
 import { type FormEvent, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -144,7 +145,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     disabled={isSubmitting}
                   >
                     {isSubmitting ? (
-                      <Loader2 className="mr-2 size-4 animate-spin" />
+                      <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
                     ) : (
                       <ArrowRight className="mr-2 size-4" />
                     )}
@@ -178,7 +179,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     disabled={isSubmitting}
                   >
                     {isSubmitting ? (
-                      <Loader2 className="mr-2 size-4 animate-spin" />
+                      <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
                     ) : (
                       <ArrowRight className="mr-2 size-4" />
                     )}
