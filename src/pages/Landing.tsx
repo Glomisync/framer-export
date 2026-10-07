@@ -422,21 +422,21 @@ export default function Landing() {
           <div className="mx-auto max-w-7xl px-6">
             <motion.p
               {...fadeUp}
-              className="text-center text-[13px] font-medium text-canvas-faint"
+              className="text-center text-[15px] font-medium text-canvas-faint"
             >
               Every file type captured
             </motion.p>
-            <div className="mt-9 grid grid-cols-2 gap-10 sm:grid-cols-4">
+            <div className="mt-12 grid grid-cols-2 gap-x-8 gap-y-12 sm:grid-cols-4">
               {CAPTURED.map(({ icon: Icon, label }) => (
                 <motion.div
                   key={label}
                   {...fadeUp}
-                  className="flex flex-col items-center gap-3"
+                  className="flex flex-col items-center gap-4"
                 >
-                  <span className="flex size-9 items-center justify-center rounded-full bg-pill text-canvas-foreground">
-                    <Icon className="size-4" strokeWidth={1.5} />
+                  <span className="flex size-14 items-center justify-center rounded-full bg-pill text-canvas-foreground">
+                    <Icon className="size-6" strokeWidth={1.5} />
                   </span>
-                  <span className="text-[13px] text-canvas-muted">{label}</span>
+                  <span className="text-[17px] text-canvas-muted">{label}</span>
                 </motion.div>
               ))}
             </div>
