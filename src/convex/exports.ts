@@ -16,9 +16,12 @@ import {
  *
  * For free users the archive is stored only long enough to serve the download:
  * the build action schedules `reclaimFreeStorage` on a short timer, which
- * deletes the ZIP and clears `storageId`. Paid users keep the archive stored
- * against the account.
+ * deletes the ZIP and clears `storageId`. Pro users keep their archives, up to
+ * `MAX_STORED_ARCHIVES` at a time.
  */
+
+/** How many full-site archives a pro account may keep stored at once. */
+export const MAX_STORED_ARCHIVES = 10;
 
 // ---- Helpers -------------------------------------------------------------
 
@@ -43,7 +46,12 @@ export const createExport = mutation({
     siteUrl: v.string(),
   },
   handler: async (ctx, args) => {
-    const userId = await requireAuthId(ctx);
+    const authId = await getAuthUserId(ctx);
+    if (authId === null) throw new Error("You must be signed in.");
+    const userId = String(authId);
+
+    const account = await ctx.db.get(authId);
+    const isPro = account?.plan === "pro";
 
     const raw = args.siteUrl.trim();
     if (!raw) throw new Error("Enter the address of your published Framer site.");
@@ -62,6 +70,26 @@ export const createExport = mutation({
     const siteUrl = parsed.toString();
     const siteName =
       parsed.hostname.replace(/^www\./, "") || "framer-site";
+
+    // Pro accounts may keep up to MAX_STORED_ARCHIVES archives. When the limit
+    // is reached, clear the oldest stored archive so there is room for this one.
+    if (isPro) {
+      const stored = (
+        await ctx.db
+          .query("exports")
+          .withIndex("by_user", (q) => q.eq("userId", userId))
+          .collect()
+      ).filter((doc) => doc.storageId !== null);
+
+      if (stored.length >= MAX_STORED_ARCHIVES) {
+        stored.sort((a, b) => a.createdAt - b.createdAt);
+        const oldest = stored[0];
+        if (oldest.storageId) {
+          await ctx.storage.delete(oldest.storageId);
+          await ctx.db.patch(oldest._id, { storageId: null });
+        }
+      }
+    }
 
     const id = await ctx.db.insert("exports", {
       userId,
@@ -82,6 +110,7 @@ export const createExport = mutation({
       exportId: id,
       siteUrl,
       siteName,
+      isPro,
     });
 
     return id;
@@ -150,6 +179,39 @@ export const reclaimFreeStorage = internalMutation({
   },
 });
 
+/**
+ * Set an account's plan.
+ *
+ * Internal, so it can be run from the Convex dashboard (or later from a
+ * billing webhook) and never from the client. Downgrading to "free" reclaims
+ * every stored archive the account still has, so a downgrade cannot keep
+ * holding server space.
+ */
+export const setUserPlan = internalMutation({
+  args: {
+    userId: v.id("users"),
+    plan: v.union(v.literal("free"), v.literal("pro")),
+  },
+  handler: async (ctx, args) => {
+    await ctx.db.patch(args.userId, { plan: args.plan });
+    if (args.plan !== "free") return;
+
+    const userId = String(args.userId);
+    const stored = (
+      await ctx.db
+        .query("exports")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect()
+    ).filter((doc) => doc.storageId !== null);
+
+    for (const doc of stored) {
+      if (!doc.storageId) continue;
+      await ctx.storage.delete(doc.storageId);
+      await ctx.db.patch(doc._id, { storageId: null });
+    }
+  },
+});
+
 /** Mark an export as downloaded once the browser has received the archive. */
 export const markDownloaded = mutation({
   args: {
@@ -192,6 +254,31 @@ export const getExport = query({
     const doc = await ctx.db.get(args.exportId);
     if (!doc || doc.userId !== userId) return null;
     return doc;
+  },
+});
+
+/** The signed-in account's plan and how much storage it is using. */
+export const myPlan = query({
+  args: {},
+  handler: async (ctx) => {
+    const authId = await getAuthUserId(ctx);
+    if (authId === null) {
+      return { plan: "free" as const, stored: 0, limit: MAX_STORED_ARCHIVES };
+    }
+    const account = await ctx.db.get(authId);
+    const userId = String(authId);
+    const stored = (
+      await ctx.db
+        .query("exports")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect()
+    ).filter((doc) => doc.storageId !== null).length;
+
+    return {
+      plan: account?.plan === "pro" ? ("pro" as const) : ("free" as const),
+      stored,
+      limit: MAX_STORED_ARCHIVES,
+    };
   },
 });
 

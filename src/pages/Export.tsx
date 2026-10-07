@@ -59,6 +59,7 @@ function StatusBadge({ status }: { status: string }) {
 export default function Export() {
   const { user } = useAuth();
   const exports = useQuery(api.exports.listExports, {});
+  const plan = useQuery(api.exports.myPlan, {});
   const createExport = useMutation(api.exports.createExport);
   const [siteUrl, setSiteUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -98,6 +99,13 @@ export default function Export() {
           Paste the address of a published Framer site. We collect its pages and
           assets and prepare a single archive you can download.
         </p>
+        {plan && (
+          <p className="mt-4 text-[13px] text-canvas-faint">
+            {plan.plan === "pro"
+              ? `Pro \u00b7 ${plan.stored} of ${plan.limit} archives stored on our servers`
+              : "Free \u00b7 archives are not stored on our servers"}
+          </p>
+        )}
       </motion.div>
 
       <motion.form

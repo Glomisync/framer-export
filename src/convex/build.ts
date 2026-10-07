@@ -371,9 +371,10 @@ export const buildExport = internalAction({
     exportId: v.id("exports"),
     siteUrl: v.string(),
     siteName: v.string(),
+    isPro: v.boolean(),
   },
   handler: async (ctx, args) => {
-    const { exportId, siteUrl } = args;
+    const { exportId, siteUrl, isPro } = args;
     try {
       const origin = new URL(siteUrl).origin;
 
@@ -554,12 +555,15 @@ export const buildExport = internalAction({
       });
 
       // Free users do not keep their archives: they are stored only long enough
-      // for the download, then cleared on a short timer. Paid users keep theirs.
-      await ctx.scheduler.runAfter(
-        3600,
-        internal.exports.reclaimFreeStorage,
-        { exportId },
-      );
+      // for the download, then cleared on a short timer. Pro users keep theirs
+      // (the create step caps a pro account at MAX_STORED_ARCHIVES).
+      if (!isPro) {
+        await ctx.scheduler.runAfter(
+          3600,
+          internal.exports.reclaimFreeStorage,
+          { exportId },
+        );
+      }
     } catch (error) {
       const message =
         error instanceof Error

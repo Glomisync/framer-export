@@ -30,6 +30,10 @@ const schema = defineSchema(
       isAnonymous: v.optional(v.boolean()), // is the user anonymous. do not remove
 
       role: v.optional(roleValidator), // role of the user. do not remove
+
+      // Billing tier. Missing/"free" keeps no archives on the server; "pro" may
+      // keep up to MAX_STORED_ARCHIVES full-site archives stored at a time.
+      plan: v.optional(v.union(v.literal("free"), v.literal("pro"))),
     }).index("email", ["email"]), // index for the email. do not remove or modify
 
     // one row per exported Framer site.
