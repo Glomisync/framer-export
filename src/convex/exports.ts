@@ -229,6 +229,30 @@ export const markDownloaded = mutation({
   },
 });
 
+/**
+ * Delete one of the signed-in user's exports.
+ *
+ * If the row still holds a stored archive (pro accounts keep them), the blob is
+ * deleted too, which is what frees the account's storage slot.
+ */
+export const deleteExport = mutation({
+  args: {
+    exportId: v.id("exports"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireAuthId(ctx);
+    const doc = await ctx.db.get(args.exportId);
+    if (!doc) return;
+    if (doc.userId !== userId) {
+      throw new Error("That export belongs to another account.");
+    }
+    if (doc.storageId) {
+      await ctx.storage.delete(doc.storageId);
+    }
+    await ctx.db.delete(args.exportId);
+  },
+});
+
 // ---- Queries -------------------------------------------------------------
 
 /** Every export belonging to the signed-in user, newest first. */

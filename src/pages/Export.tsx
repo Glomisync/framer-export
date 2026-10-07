@@ -1,12 +1,30 @@
 import { AppShell } from "@/components/AppShell";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { useAuth } from "@/hooks/use-auth";
 import { formatDistanceToNow } from "date-fns";
 import { useMutation, useQuery } from "convex/react";
-import { AlertTriangle, ArrowRight, Globe, Loader2, Plus } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Globe,
+  Loader2,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -61,8 +79,14 @@ export default function Export() {
   const exports = useQuery(api.exports.listExports, {});
   const plan = useQuery(api.exports.myPlan, {});
   const createExport = useMutation(api.exports.createExport);
+  const deleteExport = useMutation(api.exports.deleteExport);
   const [siteUrl, setSiteUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: Id<"exports">;
+    siteName: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -81,6 +105,27 @@ export default function Export() {
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!pendingDelete || deleting) return;
+    const target = pendingDelete;
+    setDeleting(true);
+    try {
+      await deleteExport({ exportId: target.id });
+      toast("Export deleted", {
+        description: `${target.siteName} and its stored archive were removed.`,
+      });
+      setPendingDelete(null);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "The export could not be deleted.",
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -173,10 +218,11 @@ export default function Export() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: Math.min(index * 0.03, 0.2) }}
+                className="flex items-center gap-3"
               >
                 <Link
                   to={`/export/${item._id}`}
-                  className="group flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between"
+                  className="group flex min-w-0 flex-1 flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2.5">
@@ -207,11 +253,61 @@ export default function Export() {
                     <ArrowRight className="size-4 text-canvas-faint transition-transform group-hover:translate-x-0.5 group-hover:text-canvas-foreground" />
                   </div>
                 </Link>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-label={`Delete export of ${item.siteName}`}
+                  title="Delete export"
+                  onClick={() =>
+                    setPendingDelete({ id: item._id, siteName: item.siteName })
+                  }
+                  className="size-9 shrink-0 cursor-pointer rounded-full p-0 text-canvas-faint transition-colors hover:bg-pill hover:text-info-red!"
+                >
+                  <Trash2 className="size-4" />
+                </Button>
               </motion.li>
             ))}
           </ul>
         )}
       </div>
+
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent className="rounded-[20px] border-panel-border bg-panel text-canvas-foreground">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display text-[20px] font-medium tracking-[-0.02em]">
+              Delete this export?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-[15px] leading-[1.55] text-canvas-muted">
+              {pendingDelete
+                ? `"${pendingDelete.siteName}" will be removed from your history and its stored archive is deleted from our servers. This cannot be undone.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={deleting}
+              className="cursor-pointer rounded-full border-panel-border bg-transparent text-canvas-foreground! hover:bg-pill!"
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleDelete();
+              }}
+              className="cursor-pointer rounded-full bg-info-red text-white hover:bg-info-red/90!"
+            >
+              {deleting ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }
