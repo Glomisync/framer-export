@@ -38,7 +38,7 @@ export default function Contact() {
             className="flex items-center gap-2.5 font-display text-[15px] font-bold"
           >
             <Logo className="size-6 rounded-[7px]" />
-            Framer Export
+            Framer Copy
           </Link>
           <Button
             asChild
@@ -114,7 +114,7 @@ export default function Contact() {
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-6 py-10 text-[13px] text-canvas-muted sm:flex-row sm:items-center sm:justify-between">
           <span className="flex items-center gap-2 font-display font-bold text-canvas-foreground">
             <Logo className="size-5 rounded-[6px]" />
-            Framer Export
+            Framer Copy
           </span>
           <nav className="flex flex-wrap gap-5">
             <Link to="/terms" className="hover:text-canvas-foreground">

@@ -262,7 +262,7 @@ export default function Landing() {
             className="flex items-center gap-2.5 font-display text-[15px] font-bold"
           >
             <Logo className="size-6 rounded-[7px]" />
-            Framer Export
+            Framer Copy
           </Link>
 
           <nav className="hidden items-center gap-1 text-sm text-canvas-muted md:flex">
@@ -499,7 +499,7 @@ export default function Landing() {
                         Saving by hand
                       </th>
                       <th className="bg-measure-soft/10 p-5 font-medium text-canvas-foreground">
-                        Framer Export
+                        Framer Copy
                       </th>
                       <th className="p-5 font-medium text-canvas-muted">
                         Migration agency
@@ -596,7 +596,7 @@ export default function Landing() {
           <div className="mx-auto grid w-full max-w-7xl gap-16 px-6 py-20 md:py-30 lg:grid-cols-2 lg:items-center">
             <motion.div {...fadeUp}>
               <p className="text-[13px] font-medium text-measure-soft">
-                The Framer Export difference
+                The Framer Copy difference
               </p>
               <h2 className="mt-4 font-display text-[clamp(40px,4.6vw,64px)] font-semibold leading-[1.04] tracking-[-0.03em]">
                 Built for leaving, not staying.
@@ -747,7 +747,7 @@ export default function Landing() {
           <div>
             <p className="flex items-center gap-2 font-display text-[15px] font-bold">
               <Logo className="size-5 rounded-[6px]" />
-              Framer Export
+              Framer Copy
             </p>
             <p className="mt-2 max-w-60 text-[13px] leading-[1.5] text-canvas-muted">
               Download the exact files your published Framer site serves.
@@ -848,7 +848,7 @@ export default function Landing() {
           </div>
         </div>
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 border-t border-panel-border px-6 py-8 text-[13px] text-canvas-faint">
-          <span>© {new Date().getFullYear()} Framer Export</span>
+          <span>© {new Date().getFullYear()} Framer Copy</span>
           <span>Export speed, measured on real Framer sites.</span>
         </div>
       </footer>

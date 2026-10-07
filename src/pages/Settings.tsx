@@ -39,7 +39,7 @@ export default function Settings() {
           Your account.
         </h1>
         <p className="mt-5 max-w-130 text-[17px] leading-[1.6] text-canvas-muted">
-          Your name and email are used to identify you across Framer Export.
+          Your name and email are used to identify you across Framer Copy.
           The plan shown here is the one your account is currently on.
         </p>
       </motion.div>

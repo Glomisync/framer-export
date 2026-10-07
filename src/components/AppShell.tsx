@@ -24,7 +24,7 @@ export function AppShell({ children, email, actions }: AppShellProps) {
           <Link to="/" className="flex items-center gap-3">
             <Logo className="size-6 rounded-[7px]" />
             <span className="font-display text-[15px] font-bold">
-              Framer Export
+              Framer Copy
             </span>
             {email && (
               <span className="hidden truncate text-[13px] text-canvas-faint sm:inline">
@@ -69,7 +69,7 @@ export function AppShell({ children, email, actions }: AppShellProps) {
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-6 py-10 text-[13px] text-canvas-muted sm:flex-row sm:items-center sm:justify-between">
           <span className="flex items-center gap-2 font-display font-bold text-canvas-foreground">
             <Logo className="size-5 rounded-[6px]" />
-            Framer Export
+            Framer Copy
           </span>
           <nav className="flex flex-wrap gap-5">
             <Link to="/terms" className="hover:text-canvas-foreground">

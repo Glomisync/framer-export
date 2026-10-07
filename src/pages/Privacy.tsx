@@ -7,7 +7,7 @@ const sections: LegalSection[] = [
     heading: "1. Overview",
     body: (
       <p>
-        This policy explains what personal information Framer Export collects,
+        This policy explains what personal information Framer Copy collects,
         why we collect it, and the choices you have. It applies to the Framer
         Export website and service. We collect as little as the service needs to
         work.

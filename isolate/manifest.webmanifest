@@ -1,6 +1,6 @@
 {
-  "name": "Framer Export",
-  "short_name": "Framer Export",
+  "name": "Framer Copy",
+  "short_name": "Framer Copy",
   "description": "Download the exact files your published Framer site serves.",
   "start_url": "/",
   "display": "standalone",

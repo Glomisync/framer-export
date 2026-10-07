@@ -14,7 +14,7 @@ const SUGGESTIONS = [
   {
     icon: Home,
     label: "Home",
-    body: "What Framer Export does and what it captures.",
+    body: "What Framer Copy does and what it captures.",
     to: "/",
   },
 ];
@@ -30,7 +30,7 @@ export default function NotFound() {
             className="flex items-center gap-2.5 font-display text-[15px] font-bold"
           >
             <Logo className="size-6 rounded-[7px]" />
-            Framer Export
+            Framer Copy
           </Link>
         </div>
       </header>
@@ -90,7 +90,7 @@ export default function NotFound() {
 
       <footer className="border-t border-panel-border">
         <div className="mx-auto flex max-w-7xl items-center px-6 py-8 text-[13px] text-canvas-faint">
-          © {new Date().getFullYear()} Framer Export
+          © {new Date().getFullYear()} Framer Copy
         </div>
       </footer>
     </div>

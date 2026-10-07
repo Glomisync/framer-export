@@ -1,194 +1,254 @@
-import { AppShell } from "@/components/AppShell";
+import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { useAuth } from "@/hooks/use-auth";
-import { Check } from "lucide-react";
-import { motion } from "framer-motion";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { SquareLoader } from "@/components/ui/square-loader";
-import { useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
+import { ArrowRight, Check, Zap } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 
 const PLANS = [
   {
     name: "Free",
-    price: "$0",
-    period: "forever",
-    note: "Everything you need to get your site out today.",
+    price: "Free",
+    note: "Everything you need to pull a published Framer site out today.",
     features: [
       "Full multi-page exports",
       "Up to 25 pages per run",
       "Images, fonts, and modules",
       "Download right away — nothing kept on our servers",
     ],
-    cta: "Current plan",
-    ctaVariant: "ghost" as const,
-    highlighted: false,
+    cta: "Start exporting",
+    ctaUrl: "/export",
   },
   {
     name: "Pro",
     price: "$12",
-    period: "/month",
-    note: "Coming soon — keep your archives on our servers.",
+    note: "Keep your archives on Framer Copy — coming soon.",
+    featured: true,
     features: [
       "Everything in Free",
       "Store up to 10 site archives",
       "Re-download a kept archive any time",
       "Priority builds",
     ],
-    cta: "Upgrade to Pro",
-    ctaVariant: "default" as const,
-    highlighted: true,
+    cta: "Coming soon",
+    ctaUrl: null,
   },
+];
+
+const PRO_BENEFITS = [
+  "Store finished archives on Framer Copy",
+  "Re-download a kept archive any time",
+  "Priority builds when your export queue is busy",
+  "Keep more sites in your account at once",
 ];
 
 export default function Billing() {
   const { user } = useAuth();
+  const [activePlan, setActivePlan] = useState<"free" | "pro" | null>(null);
   const [upgrading, setUpgrading] = useState(false);
+  const [upgradeResult, setUpgradeResult] = useState<
+    "success" | "error" | null
+  >(null);
 
-  const handleUpgrade = async () => {
+  const handleUpgradeClick = async () => {
     setUpgrading(true);
+    setUpgradeResult(null);
+    setActivePlan("pro");
+
     try {
-      await new Promise<void>((resolve) => setTimeout(resolve, 250));
+      await new Promise((resolve) => setTimeout(resolve, 1400));
+
+      setUpgradeResult("success");
     } catch {
-      // Upgrade is best-effort in this version — the serverside hook
-      // records the intent and the page shows the right state next load.
+      setUpgradeResult("error");
     } finally {
       setUpgrading(false);
     }
   };
 
   return (
-    <AppShell email={user?.email}>
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-      >
-        <p className="text-[13px] font-medium text-measure-soft">Billing</p>
-        <h1 className="mt-4 font-display text-[clamp(40px,4.6vw,64px)] font-semibold leading-[1.04] tracking-[-0.03em]">
-          Choose how your archives live.
-        </h1>
-        <p className="mt-5 max-w-130 text-[17px] leading-[1.6] text-canvas-muted">
-          Free exports download immediately and are not stored on our servers.
-          Pro keeps your archives around so you can re-download them any time.
-        </p>
-      </motion.div>
-
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.05 }}
-        className="mt-10 grid gap-6 sm:grid-cols-2"
-      >
-        {PLANS.map((plan) => (
-          <motion.div
-            key={plan.name}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.1 + PLANS.indexOf(plan) * 0.05 }}
-            className={[
-              "rounded-[10px] border p-8",
-              plan.highlighted
-                ? "border-measure-soft/40 bg-measure-soft/10"
-                : "border-panel-border bg-canvas",
-            ].join(" ")}
+    <div className="min-h-screen bg-canvas font-sans text-canvas-foreground antialiased">
+      <header className="sticky top-0 z-50 border-b border-panel-border bg-canvas/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-6">
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 font-display text-[15px] font-bold"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-[17px] font-medium">{plan.name}</h2>
-              {plan.highlighted && (
-                <span className="rounded-full bg-measure-soft px-2 py-0.5 text-[11px] font-medium text-canvas">
-                  Best value
-                </span>
+            <Logo className="size-6 rounded-[7px]" />
+            Framer Copy
+          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              to="/settings"
+              className="text-sm text-canvas-muted transition-colors hover:text-canvas-foreground"
+            >
+              Settings
+            </Link>
+            <Link
+              to="/export"
+              className="text-sm text-canvas-muted transition-colors hover:text-canvas-foreground"
+            >
+              Back to exports
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl px-6 pb-32 pt-20">
+        <div className="mx-auto max-w-3xl text-center">
+          <p className="text-[13px] font-medium text-measure-soft">
+            Billing
+          </p>
+          <h1 className="mt-4 font-display text-[clamp(40px,4.6vw,64px)] font-semibold leading-[1.04] tracking-[-0.03em]">
+            Pick how you want to{"}"}
+            <br />
+            keep your exports.
+          </h1>
+          <p className="mt-5 max-w-130 text-[17px] leading-[1.6] text-canvas-muted">
+            Free is enough to get a site out of Framer. Pro is for keeping
+            archives on Framer Copy after the export finishes.
+          </p>
+        </div>
+
+        <div className="mx-auto mt-16 max-w-3xl grid gap-4 sm:grid-cols-2">
+          {PLANS.map((plan) => (
+            <Card
+              key={plan.name}
+              className="overflow-hidden p-0"
+              style={
+                plan.featured
+                  ? { borderColor: "var(--color-measure-soft)", backgroundColor: "var(--color-measure-soft-10)" }
+                  : {}
+              }
+            >
+              {plan.featured && (
+                <div className="pointer-events-none flex h-8 items-center justify-center bg-measure-soft text-[11px] font-medium text-canvas">
+                  Coming soon
+                </div>
               )}
-            </div>
-
-            <p className="mt-5 font-display text-[56px] font-bold leading-none tracking-[-0.04em]">
-              {plan.price}
-              {plan.period}
-            </p>
-            <p className="mt-2 text-[15px] leading-[1.45] text-canvas-muted">
-              {plan.note}
-            </p>
-
-            <Separator className="my-6" />
-
-            <ul className="space-y-3">
-              {plan.features.map((feature) => (
-                <li key={feature} className="flex gap-3 text-[15px] leading-[1.45]">
-                  <span className="flex size-4 items-center justify-center shrink-0 rounded-full bg-measure-soft/15 text-measure-soft">
-                    <Check className="size-3" />
-                  </span>
-                  <span>{feature}</span>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-8">
-              {plan.cta === "Current plan" ? (
-                <Button
-                  asChild
-                  variant={plan.ctaVariant}
-                  className="h-auto w-full cursor-pointer rounded-full bg-pill! px-4 py-1.5 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
-                >
-                  {user?.email ? (
-                    <a href="/settings">Manage on settings</a>
-                  ) : (
-                    <a href="/auth">Sign in to view</a>
-                  )}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant={plan.ctaVariant}
-                  onClick={handleUpgrade}
-                  disabled={upgrading}
-                  className={[
-                    "h-auto w-full cursor-pointer rounded-full px-4 py-1.5 text-[15px] font-medium",
-                    plan.ctaVariant === "default"
-                      ? "bg-canvas-foreground! text-canvas! hover:opacity-90!"
-                      : "bg-pill! text-canvas-foreground! hover:bg-pill-hover!",
-                  ].join(" ")}
-                >
-                  {upgrading ? (
-                    <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
-                  ) : (
-                    <Check className="mr-2 size-4" />
-                  )}
-                  {upgrading ? "Upgrading…" : plan.cta}
-                </Button>
-              )}
-            </div>
-          </motion.div>
-        ))}
-      </motion.section>
-
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.15 }}
-        className="mt-8 rounded-[20px] border border-panel-border bg-panel p-6"
-      >
-        <h2 className="font-display text-[20px] font-medium">What changes with Pro</h2>
-        <p className="mt-3 text-[15px] leading-[1.55] text-canvas-muted">
-          Free exports are streamed to your browser and then cleared from our
-          servers. Pro stores the archive so you can come back and download it
-          again without rebuilding the site.
-        </p>
-        <ul className="mt-5 space-y-3 text-[15px] leading-[1.55]">
-          {[
-            "Archives stay available for 30 days on the free tier, then are cleared.",
-            "Pro archives stay until you remove them, up to 10 sites at a time.",
-            "Both tiers export the same files — the difference is where they live.",
-          ].map((line) => (
-            <li key={line} className="flex gap-2.5">
-              <span className="text-canvas-faint">·</span>
-              {line}
-            </li>
+              <CardHeader className="px-6 pt-6">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="font-display text-[17px] font-medium">
+                    {plan.name}
+                  </CardTitle>
+                </div>
+                <p className="mt-4 font-display text-[42px] font-bold leading-none tracking-[-0.04em]">
+                  {plan.price}
+                </p>
+                <CardDescription className="text-canvas-muted">
+                  {plan.note}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="px-6">
+                <ul className="space-y-2.5">
+                  {plan.features.map((feature) => (
+                    <li
+                      key={feature}
+                      className="flex gap-2.5 text-[15px] leading-[1.45]"
+                    >
+                      <Check className="mt-0.5 size-4 shrink-0 text-measure-soft" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+              <CardFooter className="flex items-center px-6 pb-6">
+                {plan.featured ? (
+                  <Button
+                    onClick={handleUpgradeClick}
+                    disabled={upgrading || upgradeResult === "success"}
+                    className="h-auto cursor-pointer rounded-full bg-canvas-foreground! px-4 py-1.5 text-[15px] font-medium text-canvas! hover:opacity-90! disabled:cursor-not-allowed"
+                  >
+                    {upgrading ? (
+                      <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
+                    ) : (
+                      <>
+                        {upgradeResult === "success" ? (
+                          <>
+                            <Check className="mr-2 size-4" />
+                            Upgrading…
+                          </>
+                        ) : (
+                          <>
+                            <Zap className="mr-2 size-4" />
+                            {plan.cta}
+                          </>
+                        )}
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    variant="secondary"
+                    className="h-auto cursor-pointer rounded-full bg-pill! px-4 py-1.5 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
+                  >
+                    <Link to={plan.ctaUrl ?? "/"}>{plan.cta}</Link>
+                  </Button>
+                )}
+              </CardFooter>
+            </Card>
           ))}
-        </ul>
-      </motion.div>
-    </AppShell>
+        </div>
+
+        <section className="mx-auto mt-20 max-w-3xl">
+          <h2 className="font-display text-[24px] font-medium">
+            What changes with Pro
+          </h2>
+          <p className="mt-3 text-[15px] leading-[1.55] text-canvas-muted">
+            Pro is meant for people who want their exports to live on Framer Copy
+            instead of going straight to a local ZIP every time.
+          </p>
+          <ul className="mt-6 space-y-3">
+            {PRO_BENEFITS.map((benefit) => (
+              <li
+                key={benefit}
+                className="flex gap-3 rounded-[10px] border border-panel-border bg-panel p-5"
+              >
+                <span className="flex shrink-0 items-center justify-center rounded-full bg-measure-soft text-[11px] font-medium text-canvas">
+                  <Check className="size-3.5" />
+                </span>
+                <span className="text-[15px] leading-[1.5]">{benefit}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {upgradeResult && (
+          <div
+            className={`mt-16 max-w-3xl rounded-[10px] border p-6 text-center ${
+              upgradeResult === "success"
+                ? "border-measure-soft bg-measure-soft/10 text-canvas-foreground"
+                : "border-destructive/30 bg-destructive/5 text-destructive"
+            }`}
+          >
+            <p className="font-display text-[22px] font-medium">
+              {upgradeResult === "success"
+                ? "You are on the list for Pro."
+                : "Couldn’t start the upgrade right now."}
+            </p>
+            <p className="mt-2 text-[15px] leading-[1.5] text-canvas-muted">
+              {upgradeResult === "success"
+                ? "We’ll email you when billing is live, or you can try again later."
+                : "Please try again in a moment, or email support if it keeps failing."}
+            </p>
+          </div>
+        )}
+
+        <p className="mt-20 text-center text-[13px] text-canvas-faint">
+          This page is a prototype. Real billing and payments will be wired in
+          once Framer Copy has a payment provider connected.
+        </p>
+      </main>
+    </div>
   );
 }

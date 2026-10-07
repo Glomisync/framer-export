@@ -203,9 +203,9 @@ async function bootstrap() {
               <Route
                 path="/billing"
                 element={
-                  <RequireAuth
+                  <  RequireAuth
                     title="Sign in to manage your plan"
-                    description="Upgrade, switch plans, or view your billing history."
+                    description="Upgrade, switch plans, or view your billing history on Framer Copy."
                   >
                     <Billing />
                   </RequireAuth>

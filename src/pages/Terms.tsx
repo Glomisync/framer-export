@@ -7,10 +7,7 @@ const sections: LegalSection[] = [
     heading: "1. Agreement to these terms",
     body: (
       <>
-        <p>
-          These Terms of Service form a binding agreement between you and Framer
-          Export (&ldquo;we&rdquo;, &ldquo;us&rdquo;) and govern your access to
-          and use of the Framer Export website and service.
+        <p>These Terms of Service form a binding agreement between you and Framer Copy (&ldquo;we&rdquo;, &ldquo;us&rdquo;) and govern your access to and use of the Framer Copy website and service.
         </p>
         <p>
           By creating an account or using the service you accept these terms. If
@@ -26,7 +23,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Framer Export retrieves a published website that you point us at,
+          Framer Copy retrieves a published website that you point us at,
           gathers the pages and the assets those pages reference, and provides the
           result to you as a downloadable archive.
         </p>
@@ -193,7 +190,7 @@ const sections: LegalSection[] = [
     heading: "11. Indemnity",
     body: (
       <p>
-        You agree to indemnify and hold harmless Framer Export from any claim or
+        You agree to indemnify and hold harmless Framer Copy from any claim or
         demand, including reasonable legal fees, arising from your use of the
         service, your breach of these terms, or your violation of any law or the
         rights of a third party.
@@ -234,7 +231,7 @@ export default function Terms() {
     <LegalPage
       title="Terms of Service"
       updated="4 October 2026"
-      intro="These terms explain the rules for using Framer Export. They are written to be read, not skimmed past."
+      intro="These terms explain the rules for using Framer Copy. They are written to be read, not skimmed past."
       sections={sections}
     />
   );

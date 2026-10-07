@@ -105,7 +105,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             <div className="flex justify-center">
               <button
                 type="button"
-                aria-label="Back to Framer Export home"
+                aria-label="Back to Framer Copy home"
                 className="mx-auto mb-4 mt-4 flex cursor-pointer items-center justify-center rounded-[14px] transition-opacity hover:opacity-80"
                 onClick={() => navigate("/")}
               >
@@ -117,7 +117,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             </CardTitle>
             <CardDescription className="text-canvas-muted">
               {step === "email"
-                ? "You must be at least 13 to use Framer Export. By continuing, you agree to our Terms and Privacy Policy."
+                ? "You must be at least 13 to use Framer Copy. By continuing, you agree to our Terms and Privacy Policy."
                 : `We sent a code to ${normalizedEmail}.`}
             </CardDescription>
           </CardHeader>

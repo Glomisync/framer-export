@@ -6,7 +6,7 @@ interface LogoProps {
 }
 
 /**
- * The Framer Export brand mark: a gold-gradient "F" on a black rounded square,
+ * The Framer Copy brand mark: a gold-gradient "F" on a black rounded square,
  * matching the app icon in `public/logo.svg`.
  */
 export function Logo({ className }: LogoProps) {
