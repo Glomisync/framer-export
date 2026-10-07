@@ -22,17 +22,20 @@ const sections: LegalSection[] = [
         <p>We collect the following:</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
+            {" "}
             <strong>Account information.</strong> The email address you use to
             sign in, and your display name if you provide one.
           </li>
           <li>
+            {" "}
             <strong>Export records.</strong> The site address you submit, the
             files we collect for it, and when the archive was created and
             downloaded. These belong to your account.
           </li>
           <li>
-            <strong>Technical data.</strong> Standard request information such
-            as IP address, browser type, and timestamps, retained briefly for
+            {" "}
+            <strong>Technical data.</strong> Standard request information such as
+            IP address, browser type, and timestamps, retained briefly for
             security and diagnostics.
           </li>
         </ul>
@@ -53,8 +56,8 @@ const sections: LegalSection[] = [
         <li>To show your own exports in your dashboard.</li>
         <li>To detect abuse, keep the service secure, and prevent misuse.</li>
         <li>
-          To contact you about the service, such as a security notice or a
-          change that affects your account.
+          To contact you about the service, such as a security notice or a change
+          that affects your account.
         </li>
       </ul>
     ),
@@ -66,8 +69,8 @@ const sections: LegalSection[] = [
       <>
         <p>
           When you request an export, our servers fetch the website you named
-          directly from its host. We do not add that content to any index, and
-          we do not use it for any purpose other than assembling your archive.
+          directly from its host. We do not add that content to any index, and we
+          do not use it for any purpose other than assembling your archive.
         </p>
         <p>
           The archive belongs to you and is visible only to the account that
@@ -101,8 +104,8 @@ const sections: LegalSection[] = [
       <p>
         Account information is kept while your account is active. Export records
         and stored archives are kept for a limited period so you can download
-        them, and are then deleted. Security logs are kept only as long as
-        needed for investigation.
+        them, and are then deleted. Security logs are kept only as long as needed
+        for investigation.
       </p>
     ),
   },
@@ -124,8 +127,8 @@ const sections: LegalSection[] = [
       <>
         <p>
           Depending on where you live, you may have the right to access the
-          personal information we hold about you, correct it, delete it,
-          restrict or object to our use of it, or receive a copy of it.
+          personal information we hold about you, correct it, delete it, restrict
+          or object to our use of it, or receive a copy of it.
         </p>
         <p>
           You can access and delete your own exports from your dashboard at any
@@ -154,10 +157,10 @@ const sections: LegalSection[] = [
       <p>
         For privacy questions or to exercise your rights, email{" "}
         <a
-          href="mailto:privacy@example.com"
+          href="mailto:privacy@framercopy.com"
           className="font-medium text-canvas-foreground underline underline-offset-4"
         >
-          privacy@example.com
+          privacy@framercopy.com
         </a>
         .
       </p>
