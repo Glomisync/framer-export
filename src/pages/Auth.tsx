@@ -97,9 +97,8 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas font-sans text-canvas-foreground antialiased">
-      <div className="flex-1 flex items-center justify-center px-6 py-12">
-        <div className="flex h-full w-full flex-col items-center justify-center">
-          <Card className="w-full max-w-[350px] rounded-[20px] border-panel-border bg-panel pb-0 shadow-none">
+      <div className="flex flex-1 items-center justify-center px-6 py-16">
+        <Card className="w-full max-w-[380px] rounded-[20px] border-panel-border bg-panel pb-0 shadow-none">
             <CardHeader className="text-center">
               <div className="flex justify-center">
                 <button
@@ -213,8 +212,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                 freebuff.com
               </a>
             </CardFooter>
-          </Card>
-        </div>
+        </Card>
       </div>
     </div>
   );

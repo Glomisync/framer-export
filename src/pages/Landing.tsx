@@ -154,7 +154,7 @@ const FEATURES = [
   },
   {
     title: "One archive, not a link",
-    body: "The download is a ZIP stored for your account, so you keep the files even if the live site changes later.",
+    body: "The download is a single ZIP you keep on your own machine, so the files stay with you even if the live site changes later.",
   },
   {
     title: "Private by default",
@@ -186,26 +186,26 @@ const BENEFITS = [
 
 const PRICING = [
   {
-    name: "Starter",
+    name: "Free",
     price: "Free",
-    note: "Everything you need to get your site out.",
+    note: "Everything you need to get your site out today.",
     featured: false,
     features: [
       "Full multi-page exports",
       "Up to 25 pages per run",
       "Images, fonts, and modules",
-      "Permanent download link",
+      "Download right away — nothing kept on our servers",
     ],
   },
   {
-    name: "Studio",
+    name: "Pro",
     price: "$12",
-    note: "Coming soon — for teams shipping client work.",
+    note: "Coming soon — keep your archives on our servers.",
     featured: true,
     features: [
-      "Everything in Starter",
-      "Private site access tokens",
-      "Scheduled re-exports",
+      "Everything in Free",
+      "Store up to 10 site archives",
+      "Re-download a kept archive any time",
       "Priority builds",
     ],
   },
@@ -298,7 +298,7 @@ export default function Landing() {
               asChild
               className="h-8 cursor-pointer rounded-full bg-canvas-foreground! px-4 text-[15px] font-medium text-canvas! hover:opacity-90!"
             >
-              <Link to="/export">Sign up</Link>
+              <Link to={user ? "/export" : "/auth"}>Sign up</Link>
             </Button>
           </div>
         </div>
@@ -336,7 +336,7 @@ export default function Landing() {
               asChild
               className="h-auto cursor-pointer rounded-full bg-canvas-foreground! px-4 py-1.5 text-[15px] font-medium text-canvas! hover:opacity-90!"
             >
-              <Link to="/export">
+              <Link to={user ? "/export" : "/auth"}>
                 Start for free
                 <ArrowRight className="ml-2 size-4" />
               </Link>
@@ -691,7 +691,7 @@ export default function Landing() {
                         : "mt-8 h-auto w-full cursor-pointer rounded-full bg-pill! px-4 py-1.5 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
                     }
                   >
-                    <Link to="/export">Export a site</Link>
+                    <Link to={user ? "/export" : "/auth"}>Export a site</Link>
                   </Button>
                 </motion.div>
               ))}
@@ -705,16 +705,16 @@ export default function Landing() {
             {...fadeUp}
             className="z-5 font-display text-[clamp(40px,5.6vw,82px)] font-bold leading-[0.97] tracking-[-0.04em]"
           >
-            Shoot bold.
+            Your site.
             <br />
-            Ship fast.
+            In one archive.
           </motion.h2>
           <motion.div {...fadeUp} className="z-5 mt-9 flex items-center gap-3">
             <Button
               asChild
               className="h-auto cursor-pointer rounded-full bg-canvas-foreground! px-4 py-1.5 text-[15px] font-medium text-canvas! hover:opacity-90!"
             >
-              <Link to="/export">
+              <Link to={user ? "/export" : "/auth"}>
                 Start for free
                 <ArrowRight className="ml-2 size-4" />
               </Link>
