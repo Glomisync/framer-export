@@ -13,7 +13,26 @@ import {
  * Every row belongs to the signed-in user who created it. The heavy lifting
  * (fetching the live site, gathering assets, zipping them) happens in the
  * `buildExport` Node action; these functions own the record and its status.
+ *
+ * For free (anonymous/guest) users the archive is used only for the download:
+ * the build action deletes the stored copy immediately, so the row keeps
+ * `storageId: null`. Paid users keep the archive stored against the account.
  */
+
+// ---- Helpers -------------------------------------------------------------
+
+/** The authenticated user's id as a stable string, for storing on rows. */
+async function authIdString(ctx: any): Promise<string | null> {
+  const id = await getAuthUserId(ctx);
+  return id === null ? null : String(id);
+}
+
+/** Throw if there is no authenticated session, returning the auth id string. */
+async function requireAuthId(ctx: any): Promise<string> {
+  const id = await getAuthUserId(ctx);
+  if (id === null) throw new Error("You must be signed in.");
+  return String(id);
+}
 
 // ---- Mutations -----------------------------------------------------------
 
@@ -23,8 +42,7 @@ export const createExport = mutation({
     siteUrl: v.string(),
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) throw new Error("You must be signed in to export a site.");
+    const userId = await requireAuthId(ctx);
 
     const raw = args.siteUrl.trim();
     if (!raw) throw new Error("Enter the address of your published Framer site.");
@@ -54,6 +72,7 @@ export const createExport = mutation({
       assets: JSON.stringify([]),
       totalBytes: 0,
       fileCount: 0,
+      storageId: null,
       createdAt: Date.now(),
     });
 
@@ -72,7 +91,7 @@ export const createExport = mutation({
 export const finalizeExport = internalMutation({
   args: {
     exportId: v.id("exports"),
-    storageId: v.id("_storage"),
+    storageId: v.union(v.id("_storage"), v.null()),
     pages: v.array(v.string()),
     assets: v.array(v.string()),
     totalBytes: v.number(),
@@ -97,7 +116,7 @@ export const finalizeExport = internalMutation({
   },
 });
 
-/** Record a failed build with a human-readable reason. */
+/** Record that a build failed so the UI can show the error instead of "building…". */
 export const failExport = internalMutation({
   args: {
     exportId: v.id("exports"),
@@ -107,8 +126,23 @@ export const failExport = internalMutation({
     await ctx.db.patch(args.exportId, {
       status: "failed",
       error: args.error,
-      summary: "Export failed",
     });
+  },
+});
+
+/** If a row still has a storageId, delete the archive and clear it. */
+export const reclaimFreeStorage = internalMutation({
+  args: {
+    exportId: v.id("exports"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireAuthId(ctx);
+    const doc = await ctx.db.get(args.exportId);
+    if (!doc) return;
+    if (doc.userId !== userId) return;
+    if (!doc.storageId) return;
+    await ctx.storage.delete(doc.storageId);
+    await ctx.db.patch(args.exportId, { storageId: null });
   },
 });
 
@@ -118,8 +152,7 @@ export const markDownloaded = mutation({
     exportId: v.id("exports"),
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) throw new Error("You must be signed in.");
+    const userId = await requireAuthId(ctx);
     const doc = await ctx.db.get(args.exportId);
     if (!doc) throw new Error("That export no longer exists.");
     if (doc.userId !== userId) throw new Error("That export belongs to another account.");
@@ -136,7 +169,7 @@ export const markDownloaded = mutation({
 export const listExports = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authIdString(ctx);
     if (userId === null) return [];
     return await ctx.db
       .query("exports")
@@ -150,7 +183,7 @@ export const listExports = query({
 export const getExport = query({
   args: { exportId: v.id("exports") },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authIdString(ctx);
     if (userId === null) return null;
     const doc = await ctx.db.get(args.exportId);
     if (!doc || doc.userId !== userId) return null;
@@ -162,10 +195,15 @@ export const getExport = query({
 export const getDownloadUrl = query({
   args: { exportId: v.id("exports") },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authIdString(ctx);
     if (userId === null) return null;
+
     const doc = await ctx.db.get(args.exportId);
-    if (!doc || doc.userId !== userId || !doc.storageId) return null;
+    if (!doc || doc.userId !== userId) return null;
+
+    // No storage on the row means there is nothing to download.
+    if (!doc.storageId) return null;
+
     return await ctx.storage.getUrl(doc.storageId);
   },
 });
