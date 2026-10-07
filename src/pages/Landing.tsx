@@ -1,3 +1,4 @@
+import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -256,7 +257,11 @@ export default function Landing() {
       <header className="fixed inset-x-0 top-0 z-50">
         <div className="absolute inset-0 bg-canvas/80 backdrop-blur-md" />
         <div className="relative mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-6 px-6">
-          <Link to="/" className="font-display text-[15px] font-bold">
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 font-display text-[15px] font-bold"
+          >
+            <Logo className="size-6 rounded-[7px]" />
             Framer Export
           </Link>
 
@@ -740,7 +745,10 @@ export default function Landing() {
       <footer className="bg-canvas">
         <div className="mx-auto grid max-w-7xl gap-8 px-6 py-16 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <p className="font-display text-[15px] font-bold">Framer Export</p>
+            <p className="flex items-center gap-2 font-display text-[15px] font-bold">
+              <Logo className="size-5 rounded-[6px]" />
+              Framer Export
+            </p>
             <p className="mt-2 max-w-60 text-[13px] leading-[1.5] text-canvas-muted">
               Download the exact files your published Framer site serves.
             </p>

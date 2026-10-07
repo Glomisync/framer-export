@@ -1,3 +1,4 @@
+import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 import { ArrowLeft, FileArchive, Globe, Home } from "lucide-react";
@@ -24,7 +25,11 @@ export default function NotFound() {
       <header className="fixed inset-x-0 top-0 z-50">
         <div className="absolute inset-0 bg-canvas/80 backdrop-blur-md" />
         <div className="relative mx-auto flex h-16 w-full max-w-7xl items-center px-6">
-          <Link to="/" className="font-display text-[15px] font-bold">
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 font-display text-[15px] font-bold"
+          >
+            <Logo className="size-6 rounded-[7px]" />
             Framer Export
           </Link>
         </div>

@@ -1,3 +1,4 @@
+import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Clock, Mail, ShieldCheck } from "lucide-react";
 import { Link } from "react-router";
@@ -32,7 +33,11 @@ export default function Contact() {
       <header className="fixed inset-x-0 top-0 z-50">
         <div className="absolute inset-0 bg-canvas/80 backdrop-blur-md" />
         <div className="relative mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-6 px-6">
-          <Link to="/" className="font-display text-[15px] font-bold">
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 font-display text-[15px] font-bold"
+          >
+            <Logo className="size-6 rounded-[7px]" />
             Framer Export
           </Link>
           <Button
@@ -107,7 +112,8 @@ export default function Contact() {
 
       <footer className="border-t border-panel-border">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-6 py-10 text-[13px] text-canvas-muted sm:flex-row sm:items-center sm:justify-between">
-          <span className="font-display font-bold text-canvas-foreground">
+          <span className="flex items-center gap-2 font-display font-bold text-canvas-foreground">
+            <Logo className="size-5 rounded-[6px]" />
             Framer Export
           </span>
           <nav className="flex flex-wrap gap-5">

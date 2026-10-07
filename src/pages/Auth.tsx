@@ -1,3 +1,4 @@
+import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -104,10 +105,10 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                 <button
                   type="button"
                   aria-label="Back to Framer Export home"
-                  className="mx-auto mb-4 mt-4 flex size-11 cursor-pointer items-center justify-center rounded-full bg-pill font-display text-[15px] font-bold text-canvas-foreground transition-colors hover:bg-pill-hover"
+                  className="mx-auto mb-4 mt-4 flex cursor-pointer items-center justify-center rounded-[14px] transition-opacity hover:opacity-80"
                   onClick={() => navigate("/")}
                 >
-                  F
+                  <Logo className="size-11" />
                 </button>
               </div>
               <CardTitle className="font-display text-[24px] font-medium tracking-[-0.02em]">
