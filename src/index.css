@@ -43,7 +43,7 @@
 
   /* Raylight palette, lifted verbatim from the design's compiled CSS.
      The page is a pure-black canvas; surfaces step up through #1d1d1d and
-     #0f0f10, and a single pink is reserved for emphasis. */
+     #0f0f10, and a single gold is reserved for emphasis. */
   --color-canvas: #000000;
   --color-canvas-foreground: #ffffff;
   --color-canvas-muted: #999999;
@@ -59,9 +59,10 @@
   --color-frame: #4cd964;
   --color-info-red: #eb5758;
 
-  /* oklch(64% .26 5.5) -> #ff0075, the design's measure/accent pink. */
-  --color-measure: #ff0075;
-  --color-measure-soft: #ff23bd;
+  /* The accent is the logo's own gold (#ffd60a), sampled straight from the
+     mark's gradient so the brand colour matches the app icon. */
+  --color-measure: #ffd60a;
+  --color-measure-soft: #ffd60a;
 
   --color-brand-blue: #4d49fc;
   --color-brand-purple: #9747ff;
@@ -69,8 +70,8 @@
   --color-brand-green: #13ae5c;
   --color-brand-orange: #ff5c17;
 
-  --color-gold: #f5c451;
-  --color-gold-bright: #fff3cf;
+  --color-gold: #ffd60a;
+  --color-gold-bright: #fff06a;
 
   /* Display face for headlines, body face for everything else. */
   --font-display: "General Sans", "Manrope Variable", "Manrope", ui-sans-serif,
@@ -103,7 +104,7 @@
   --border: #1f1f21;
   --input: #18181b;
   --ring: #54545d;
-  --chart-1: #ff0075;
+  --chart-1: #ffd60a;
   --chart-2: #9747ff;
   --chart-3: #4d49fc;
   --chart-4: #05a2c2;
