@@ -1,5 +1,11 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
-import { internalMutation, internalQuery } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+} from "./_generated/server";
 
 /**
  * Ownership-verification records.
@@ -91,5 +97,46 @@ export const markSiteVerified = internalMutation({
     }
 
     return true;
+  },
+});
+
+// ---- Client-facing -------------------------------------------------------
+
+/** The sites this account has verified, most recently verified first. */
+export const myVerifiedSites = query({
+  args: {},
+  handler: async (ctx) => {
+    const authId = await getAuthUserId(ctx);
+    if (authId === null) return [];
+
+    const rows = await ctx.db
+      .query("siteVerifications")
+      .withIndex("by_user", (q) => q.eq("userId", String(authId)))
+      .collect();
+
+    return rows
+      .filter((row) => row.status === "verified")
+      .sort(
+        (a, b) => (b.verifiedAt ?? b.createdAt) - (a.verifiedAt ?? a.createdAt),
+      );
+  },
+});
+
+/** Drop a verification, so the site has to be proven again before exporting. */
+export const removeVerification = mutation({
+  args: { origin: v.string() },
+  handler: async (ctx, args) => {
+    const authId = await getAuthUserId(ctx);
+    if (authId === null) throw new Error("You must be signed in.");
+
+    const existing = await ctx.db
+      .query("siteVerifications")
+      .withIndex("by_user_origin", (q) =>
+        q.eq("userId", String(authId)).eq("origin", args.origin),
+      )
+      .unique();
+
+    if (existing) await ctx.db.delete(existing._id);
+    return null;
   },
 });

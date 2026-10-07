@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useAuth } from "@/hooks/use-auth";
+import { formatBytes, parseList } from "@/lib/export-format";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { formatDistanceToNow } from "date-fns";
@@ -29,9 +30,10 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  ShieldOff,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 
@@ -45,6 +47,11 @@ const STATUS_LABELS: Record<string, string> = {
 
 /** What the last site check found, straight from the Convex action. */
 type Inspection = FunctionReturnType<typeof api.verifySite.inspectSite>;
+
+/** A destructive action waiting on the user's confirmation. */
+type Confirmation =
+  | { kind: "export"; id: Id<"exports">; siteName: string }
+  | { kind: "unverify"; origin: string; siteName: string };
 
 function StatusBadge({ status }: { status: string }) {
   if (status === "downloaded") {
@@ -79,6 +86,18 @@ function StatusBadge({ status }: { status: string }) {
       <Loader2 className="size-3 animate-spin" />
       {STATUS_LABELS[status] ?? status}
     </Badge>
+  );
+}
+
+/** One labelled figure in the overview strip. */
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[16px] border border-panel-border bg-panel p-4">
+      <p className="text-[13px] text-canvas-faint">{label}</p>
+      <p className="mt-2 font-display text-[28px] font-medium leading-none tracking-[-0.02em]">
+        {value}
+      </p>
+    </div>
   );
 }
 
@@ -122,23 +141,40 @@ export default function Export() {
   const { user } = useAuth();
   const exports = useQuery(api.exports.listExports, {});
   const plan = useQuery(api.exports.myPlan, {});
+  const verified = useQuery(api.siteVerifications.myVerifiedSites, {});
   const inspectSite = useAction(api.verifySite.inspectSite);
   const verifySiteOwnership = useAction(api.verifySite.verifySiteOwnership);
   const createExport = useMutation(api.exports.createExport);
   const deleteExport = useMutation(api.exports.deleteExport);
+  const removeVerification = useMutation(
+    api.siteVerifications.removeVerification,
+  );
   const [siteUrl, setSiteUrl] = useState("");
   const [inspecting, setInspecting] = useState(false);
   const [result, setResult] = useState<Inspection | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<{
-    id: Id<"exports">;
-    siteName: string;
-  } | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  const [working, setWorking] = useState(false);
 
   const busy = inspecting || verifying || exporting;
+
+  /** Totals across everything in the account, derived from the history list. */
+  const stats = useMemo(() => {
+    const rows = exports ?? [];
+    let pages = 0;
+    let assets = 0;
+    let bytes = 0;
+    for (const row of rows) {
+      pages += parseList(row.pages).length;
+      assets += parseList(row.assets).length;
+      bytes += row.totalBytes;
+    }
+    return { exports: rows.length, pages, assets, bytes };
+  }, [exports]);
+
+  const statValue = (value: string) => (exports === undefined ? "—" : value);
 
   /** Step 1 — load the address and decide whether it is a Framer site. */
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -213,24 +249,31 @@ export default function Export() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!pendingDelete || deleting) return;
-    const target = pendingDelete;
-    setDeleting(true);
+  /** Run whichever destructive action is currently confirmed. */
+  const handleConfirm = async () => {
+    if (!confirm || working) return;
+    setWorking(true);
     try {
-      await deleteExport({ exportId: target.id });
-      toast("Export deleted", {
-        description: `${target.siteName} and its stored archive were removed.`,
-      });
-      setPendingDelete(null);
+      if (confirm.kind === "export") {
+        await deleteExport({ exportId: confirm.id });
+        toast("Export deleted", {
+          description: `${confirm.siteName} and its stored archive were removed.`,
+        });
+      } else {
+        await removeVerification({ origin: confirm.origin });
+        toast("Verification removed", {
+          description: `${confirm.siteName} will need verifying again before it can be exported.`,
+        });
+      }
+      setConfirm(null);
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "The export could not be deleted.",
+          : "That change could not be saved.",
       );
     } finally {
-      setDeleting(false);
+      setWorking(false);
     }
   };
 
@@ -258,12 +301,26 @@ export default function Export() {
         )}
       </motion.div>
 
+      {/* Overview */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.03 }}
+        aria-label="Overview"
+        className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4"
+      >
+        <Stat label="Exports" value={statValue(String(stats.exports))} />
+        <Stat label="Pages captured" value={statValue(String(stats.pages))} />
+        <Stat label="Assets gathered" value={statValue(String(stats.assets))} />
+        <Stat label="Data gathered" value={statValue(formatBytes(stats.bytes))} />
+      </motion.section>
+
       <motion.form
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.05 }}
         onSubmit={handleSubmit}
-        className="mt-9 flex flex-col gap-3 rounded-[20px] border border-panel-border bg-panel p-4 sm:flex-row sm:items-center"
+        className="mt-6 flex flex-col gap-3 rounded-[20px] border border-panel-border bg-panel p-4 sm:flex-row sm:items-center"
       >
         <div className="relative flex-1">
           <Globe className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
@@ -427,6 +484,86 @@ export default function Export() {
         </motion.div>
       )}
 
+      {/* Verified sites */}
+      <div className="mt-16">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-[24px] font-medium">
+            Verified sites
+          </h2>
+          <span className="text-[13px] text-canvas-faint">
+            {verified ? `${verified.length} total` : ""}
+          </span>
+        </div>
+        <div className="mt-4 h-px bg-panel-border" />
+
+        {verified === undefined ? (
+          <div className="flex items-center justify-center py-20 text-canvas-faint">
+            <Loader2 className="size-5 animate-spin" />
+          </div>
+        ) : verified.length === 0 ? (
+          <div className="mt-10 rounded-[20px] border border-panel-border bg-panel p-12 text-center">
+            <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-pill text-canvas-foreground">
+              <ShieldCheck className="size-5" />
+            </span>
+            <p className="mt-5 font-display text-[24px] font-medium">
+              No verified sites yet
+            </p>
+            <p className="mx-auto mt-2 max-w-sm text-[15px] leading-[1.55] text-canvas-muted">
+              Check an address above, then publish the code we give you. Once
+              verified, a site can be exported again without repeating the check.
+            </p>
+          </div>
+        ) : (
+          <ul className="mt-2 divide-y divide-panel-border">
+            {verified.map((site) => (
+              <li key={site._id} className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3 py-5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-frame/15 text-frame">
+                    <CheckCircle2 className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{site.siteName}</p>
+                    <p className="mt-0.5 truncate text-[13px] text-canvas-faint">
+                      {site.origin}
+                      {" \u00b7 verified "}
+                      {formatDistanceToNow(site.verifiedAt ?? site.createdAt, {
+                        addSuffix: true,
+                      })}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void startExport(site.origin, site.siteName)}
+                  className="h-9 shrink-0 cursor-pointer rounded-full px-3 text-[13px] text-canvas-foreground! hover:bg-pill!"
+                >
+                  Export
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-label={`Remove verification for ${site.siteName}`}
+                  title="Remove verification"
+                  onClick={() =>
+                    setConfirm({
+                      kind: "unverify",
+                      origin: site.origin,
+                      siteName: site.siteName,
+                    })
+                  }
+                  className="size-9 shrink-0 cursor-pointer rounded-full p-0 text-canvas-faint transition-colors hover:bg-pill hover:text-info-red!"
+                >
+                  <ShieldOff className="size-4" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* History */}
       <div className="mt-16">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-[24px] font-medium">History</h2>
@@ -501,7 +638,11 @@ export default function Export() {
                   aria-label={`Delete export of ${item.siteName}`}
                   title="Delete export"
                   onClick={() =>
-                    setPendingDelete({ id: item._id, siteName: item.siteName })
+                    setConfirm({
+                      kind: "export",
+                      id: item._id,
+                      siteName: item.siteName,
+                    })
                   }
                   className="size-9 shrink-0 cursor-pointer rounded-full p-0 text-canvas-faint transition-colors hover:bg-pill hover:text-info-red!"
                 >
@@ -514,38 +655,46 @@ export default function Export() {
       </div>
 
       <AlertDialog
-        open={pendingDelete !== null}
+        open={confirm !== null}
         onOpenChange={(open) => {
-          if (!open) setPendingDelete(null);
+          if (!open) setConfirm(null);
         }}
       >
         <AlertDialogContent className="rounded-[20px] border-panel-border bg-panel text-canvas-foreground">
           <AlertDialogHeader>
             <AlertDialogTitle className="font-display text-[20px] font-medium tracking-[-0.02em]">
-              Delete this export?
+              {confirm?.kind === "unverify"
+                ? "Remove this verification?"
+                : "Delete this export?"}
             </AlertDialogTitle>
             <AlertDialogDescription className="text-[15px] leading-[1.55] text-canvas-muted">
-              {pendingDelete
-                ? `"${pendingDelete.siteName}" will be removed from your history and its stored archive is deleted from our servers. This cannot be undone.`
-                : ""}
+              {!confirm
+                ? ""
+                : confirm.kind === "unverify"
+                  ? `"${confirm.siteName}" will no longer count as yours. You will need to publish a new code before exporting it again.`
+                  : `"${confirm.siteName}" will be removed from your history and its stored archive is deleted from our servers. This cannot be undone.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel
-              disabled={deleting}
+              disabled={working}
               className="cursor-pointer rounded-full border-panel-border bg-transparent text-canvas-foreground! hover:bg-pill!"
             >
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
-              disabled={deleting}
+              disabled={working}
               onClick={(event) => {
                 event.preventDefault();
-                void handleDelete();
+                void handleConfirm();
               }}
               className="cursor-pointer rounded-full bg-info-red text-white hover:bg-info-red/90!"
             >
-              {deleting ? "Deleting…" : "Delete"}
+              {working
+                ? "Working…"
+                : confirm?.kind === "unverify"
+                  ? "Remove"
+                  : "Delete"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
