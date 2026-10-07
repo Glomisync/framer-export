@@ -61,8 +61,9 @@ const schema = defineSchema(
       // download them. Zero means the archive is fully self-contained.
       unresolvedCount: v.optional(v.number()),
       // The generated ZIP in Convex file storage, ready to download.
-      // For free users this is null; they download the archive only once and
-      // we delete the stored copy immediately after.
+      // For free users this is set only for the download window: the build
+      // action schedules the archive to be deleted shortly after, so nothing
+      // persists for the account. It is null once reclaimed (or if never set).
       storageId: v.union(v.id("_storage"), v.null()),
       // When the export was created.
       createdAt: v.number(),

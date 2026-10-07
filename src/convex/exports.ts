@@ -14,9 +14,10 @@ import {
  * (fetching the live site, gathering assets, zipping them) happens in the
  * `buildExport` Node action; these functions own the record and its status.
  *
- * For free (anonymous/guest) users the archive is used only for the download:
- * the build action deletes the stored copy immediately, so the row keeps
- * `storageId: null`. Paid users keep the archive stored against the account.
+ * For free users the archive is stored only long enough to serve the download:
+ * the build action schedules `reclaimFreeStorage` on a short timer, which
+ * deletes the ZIP and clears `storageId`. Paid users keep the archive stored
+ * against the account.
  */
 
 // ---- Helpers -------------------------------------------------------------
@@ -130,17 +131,20 @@ export const failExport = internalMutation({
   },
 });
 
-/** If a row still has a storageId, delete the archive and clear it. */
+/**
+ * Delete a free user's stored archive and clear the row.
+ *
+ * Scheduled by the build action a short time after the export completes, so a
+ * free account never keeps the ZIP beyond its download window. Internal-only,
+ * so it takes the export id directly rather than relying on an auth session.
+ */
 export const reclaimFreeStorage = internalMutation({
   args: {
     exportId: v.id("exports"),
   },
   handler: async (ctx, args) => {
-    const userId = await requireAuthId(ctx);
     const doc = await ctx.db.get(args.exportId);
-    if (!doc) return;
-    if (doc.userId !== userId) return;
-    if (!doc.storageId) return;
+    if (!doc || !doc.storageId) return;
     await ctx.storage.delete(doc.storageId);
     await ctx.db.patch(args.exportId, { storageId: null });
   },
