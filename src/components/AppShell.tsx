@@ -36,6 +36,24 @@ export function AppShell({ children, email, actions }: AppShellProps) {
           <nav className="flex items-center gap-2 text-sm text-canvas-muted">
             {actions}
             <Link
+              to="/export"
+              className="flex h-8 items-center rounded-full px-3 transition-colors duration-100 hover:bg-pill hover:text-canvas-foreground"
+            >
+              Exports
+            </Link>
+            <Link
+              to="/settings"
+              className="flex h-8 items-center rounded-full px-3 transition-colors duration-100 hover:bg-pill hover:text-canvas-foreground"
+            >
+              Settings
+            </Link>
+            <Link
+              to="/billing"
+              className="flex h-8 items-center rounded-full px-3 transition-colors duration-100 hover:bg-pill hover:text-canvas-foreground"
+            >
+              Billing
+            </Link>
+            <Link
               to="/"
               className="flex h-8 items-center rounded-full px-3 transition-colors duration-100 hover:bg-pill hover:text-canvas-foreground"
             >

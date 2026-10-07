@@ -21,6 +21,8 @@ const Landing = lazy(() => import("./pages/Landing.tsx"));
 const AuthPage = lazy(() => import("./pages/Auth.tsx"));
 const Export = lazy(() => import("./pages/Export.tsx"));
 const ExportDetail = lazy(() => import("./pages/ExportDetail.tsx"));
+const Billing = lazy(() => import("./pages/Billing.tsx"));
+const Settings = lazy(() => import("./pages/Settings.tsx"));
 const Terms = lazy(() => import("./pages/Terms.tsx"));
 const Privacy = lazy(() => import("./pages/Privacy.tsx"));
 const Contact = lazy(() => import("./pages/Contact.tsx"));
@@ -195,6 +197,28 @@ async function bootstrap() {
                     description="Export details and downloads are private to your account."
                   >
                     <ExportDetail />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/billing"
+                element={
+                  <RequireAuth
+                    title="Sign in to manage your plan"
+                    description="Upgrade, switch plans, or view your billing history."
+                  >
+                    <Billing />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <RequireAuth
+                    title="Sign in to manage your account"
+                    description="Update your profile, plan, or sign out."
+                  >
+                    <Settings />
                   </RequireAuth>
                 }
               />
