@@ -735,7 +735,7 @@ export default function Landing() {
           <div className="z-1 -mt-20 w-[max(100%,64rem)] select-none lg:-mt-16">
             <div
               aria-hidden="true"
-              className="h-64 w-full rounded-t-[10px] bg-[radial-gradient(120%_100%_at_50%_100%,rgba(255,0,117,0.35),transparent_70%)]"
+              className="h-64 w-full rounded-t-[10px] bg-[radial-gradient(120%_100%_at_50%_100%,rgba(255,214,10,0.35),transparent_70%)]"
             />
           </div>
         </section>
