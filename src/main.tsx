@@ -203,7 +203,7 @@ async function bootstrap() {
               <Route
                 path="/billing"
                 element={
-                  <  RequireAuth
+                  <RequireAuth
                     title="Sign in to manage your plan"
                     description="Upgrade, switch plans, or view your billing history on Framer Copy."
                   >
@@ -236,5 +236,7 @@ async function bootstrap() {
   </StrictMode>,
   );
 }
+
+  document.title = "Framer Copy";
 
 void bootstrap();
