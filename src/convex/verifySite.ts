@@ -7,6 +7,7 @@ import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
 import {
   containsToken,
+  describePage,
   detectFramer,
   extractLinks,
   extractSitemapLocs,
@@ -40,8 +41,17 @@ export type SiteInspection =
       siteName: string;
       token: string;
     }
-  | { kind: "not-framer"; origin: string; siteName: string }
-  | { kind: "unreachable"; origin: string; siteName: string };
+  | {
+      kind: "not-framer";
+      origin: string;
+      siteName: string;
+      /** What the page said about itself, so the verdict is explainable. */
+      title: string | null;
+      generator: string | null;
+    }
+  | { kind: "unreachable"; origin: string; siteName: string; reason: string }
+  /** The typed address could not be read as a web address at all. */
+  | { kind: "invalid"; message: string };
 
 /** The stored verification state for one site. */
 interface VerificationRecord {
@@ -54,8 +64,13 @@ function newVerificationToken(): string {
   return `FRAMER-EXPORT-${randomBytes(6).toString("hex").toUpperCase()}`;
 }
 
-/** Fetch a URL as text, bounded so one slow host cannot stall the action. */
-async function fetchText(url: string): Promise<string | null> {
+/** The outcome of loading a page, with enough detail to explain a failure. */
+type FetchOutcome =
+  | { ok: true; html: string }
+  | { ok: false; reason: string };
+
+/** Load a URL, bounded so one slow host cannot stall the action. */
+async function fetchDocument(url: string): Promise<FetchOutcome> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
@@ -66,23 +81,38 @@ async function fetchText(url: string): Promise<string | null> {
       headers: { "user-agent": USER_AGENT },
     });
 
-    if (!response.ok) return null;
+    if (!response.ok) {
+      const status = `${response.status}${
+        response.statusText ? ` ${response.statusText}` : ""
+      }`;
+      return { ok: false, reason: `the server answered with ${status}` };
+    }
 
     const contentType = response.headers.get("content-type") ?? "";
     if (
       contentType &&
       !/text\/html|application\/xml|text\/xml|text\/plain/i.test(contentType)
     ) {
-      return null;
+      const type = contentType.split(";")[0].trim();
+      return {
+        ok: false,
+        reason: `the address returned ${type} instead of a web page`,
+      };
     }
 
-    return await response.text();
+    return { ok: true, html: await response.text() };
   } catch {
     // Timeouts, DNS failures, and refused connections all read the same way.
-    return null;
+    return { ok: false, reason: "the address did not respond" };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Fetch a URL's text, or null when it could not be loaded. */
+async function fetchText(url: string): Promise<string | null> {
+  const outcome = await fetchDocument(url);
+  return outcome.ok ? outcome.html : null;
 }
 
 /** Walk the site's own pages looking for the ownership code. */
@@ -127,18 +157,35 @@ export const inspectSite = action({
     if (authId === null) throw new Error("You must be signed in.");
     const userId = String(authId);
 
-    const parsed = normalizeSiteUrl(args.siteUrl);
+    let parsed: URL;
+    try {
+      parsed = normalizeSiteUrl(args.siteUrl);
+    } catch (error) {
+      // Reported as a result rather than thrown, so the dashboard can explain
+      // it in place instead of only flashing a toast.
+      return {
+        kind: "invalid",
+        message:
+          error instanceof Error
+            ? error.message
+            : "That does not look like a valid site address.",
+      };
+    }
+
     const origin = siteOrigin(parsed);
     const siteName = siteNameFrom(parsed);
 
-    const html = await fetchText(`${origin}/`);
-    if (html === null) {
-      return { kind: "unreachable", origin, siteName };
+    const loaded = await fetchDocument(`${origin}/`);
+    if (!loaded.ok) {
+      return { kind: "unreachable", origin, siteName, reason: loaded.reason };
     }
 
-    const detection = detectFramer(html, parsed);
+    // Only Framer output can be exported, and this is the first of two places
+    // that is enforced: here, and again inside the build itself.
+    const detection = detectFramer(loaded.html, parsed);
     if (!detection.isFramer) {
-      return { kind: "not-framer", origin, siteName };
+      const { title, generator } = describePage(loaded.html);
+      return { kind: "not-framer", origin, siteName, title, generator };
     }
 
     // A site verified once stays verified for this account.
@@ -194,6 +241,21 @@ export const verifySiteOwnership = action({
     }
     if (record.status === "verified") {
       return { verified: true };
+    }
+
+    // A site that has since moved to another platform must not be marked as
+    // owned, or it would later appear in the dashboard as a verified Framer
+    // site. Ownership codes only count on Framer output.
+    const loaded = await fetchDocument(`${origin}/`);
+    if (!loaded.ok) {
+      throw new Error(
+        `We could not load ${origin} to check it — ${loaded.reason}. Publish it and try again.`,
+      );
+    }
+    if (!detectFramer(loaded.html, new URL(`${origin}/`)).isFramer) {
+      throw new Error(
+        "That address is not serving a Framer site, so it cannot be exported. Only sites published by Framer are supported.",
+      );
     }
 
     if (!(await crawlForToken(origin, record.token))) {

@@ -112,6 +112,16 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** One "label — value" line in a site-detection report. */
+function Detected({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex gap-2">
+      <dt className="w-32 shrink-0 text-canvas-faint">{label}</dt>
+      <dd className="min-w-0 flex-1 break-words text-canvas-muted">{value}</dd>
+    </div>
+  );
+}
+
 /** The publishing code, with a copy button. */
 function VerificationCode({ token }: { token: string }) {
   const [copied, setCopied] = useState(false);
@@ -443,12 +453,33 @@ export default function Export() {
           transition={{ duration: 0.3 }}
           className="mt-3 rounded-[20px] border border-panel-border bg-panel p-5 sm:p-6"
         >
-          {result.kind === "not-framer" && (
+          {result.kind === "invalid" && (
             <div className="flex gap-4">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-info-red/15 text-info-red">
                 <AlertTriangle className="size-5" />
               </span>
               <div>
+                <h2 className="font-display text-[20px] font-medium">
+                  That address could not be read
+                </h2>
+                <p className="mt-2 text-[15px] leading-[1.55] text-canvas-muted">
+                  {result.message}{" "}
+                  <span className="text-canvas-foreground">
+                    A published Framer site looks like
+                    https://your-site.framer.website
+                  </span>{" "}
+                  or your own domain.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {result.kind === "not-framer" && (
+            <div className="flex gap-4">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-info-red/15 text-info-red">
+                <AlertTriangle className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
                 <h2 className="font-display text-[20px] font-medium">
                   That is not a Framer site
                 </h2>
@@ -460,6 +491,25 @@ export default function Export() {
                   only export sites built with Framer, so this address cannot be
                   exported.
                 </p>
+                <dl className="mt-4 space-y-1.5 rounded-[12px] border border-panel-border bg-canvas p-4 text-[13px]">
+                  <Detected label="Checked" value={`${result.origin}/`} />
+                  {result.title && (
+                    <Detected
+                      label="Page title"
+                      value={`\u201c${result.title}\u201d`}
+                    />
+                  )}
+                  {result.generator && (
+                    <Detected
+                      label="Reports itself as"
+                      value={result.generator}
+                    />
+                  )}
+                  <Detected
+                    label="Framer markers"
+                    value="none found — no framerusercontent.com assets, no data-framer attributes, no Framer generator tag"
+                  />
+                </dl>
               </div>
             </div>
           )}
@@ -469,7 +519,7 @@ export default function Export() {
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-info-red/15 text-info-red">
                 <AlertTriangle className="size-5" />
               </span>
-              <div>
+              <div className="min-w-0 flex-1">
                 <h2 className="font-display text-[20px] font-medium">
                   We could not reach that site
                 </h2>
@@ -477,9 +527,13 @@ export default function Export() {
                   <span className="text-canvas-foreground">
                     {result.siteName}
                   </span>{" "}
-                  did not answer. Check that the address is right and that the
-                  site is published, then try again.
+                  did not load — {result.reason}. Check that the address is
+                  spelled right and that the site is published, then try again.
                 </p>
+                <dl className="mt-4 space-y-1.5 rounded-[12px] border border-panel-border bg-canvas p-4 text-[13px]">
+                  <Detected label="Checked" value={`${result.origin}/`} />
+                  <Detected label="What happened" value={result.reason} />
+                </dl>
               </div>
             </div>
           )}

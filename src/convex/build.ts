@@ -4,6 +4,7 @@ import { zipSync } from "fflate";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
+import { detectFramer } from "./siteRules";
 
 /**
  * VERSION 1: export a whole multi-page Framer site as a direct download.
@@ -384,6 +385,36 @@ export const buildExport = internalAction({
     try {
       const origin = new URL(siteUrl).origin;
       const maxPages = mode === "single" ? SINGLE_PAGE_LIMIT : MAX_PAGES;
+
+      // Only Framer output is ever exported, and this is the second place that
+      // is enforced. Checking again here means a site that was verified while
+      // it was a Framer site, but has since been republished on another
+      // platform, is refused instead of being scraped and zipped. A refused
+      // build is marked failed, and failed builds do not use up the month's
+      // allowance.
+      let entryStatus: number | null = null;
+      let entryHtml: string | null = null;
+      try {
+        const entry = await fetchWithTimeout(`${origin}/`);
+        entryStatus = entry.status;
+        if (entry.ok) entryHtml = await entry.text();
+      } catch {
+        // A timeout or a refused connection leaves both values null.
+      }
+
+      if (entryHtml === null) {
+        throw new Error(
+          entryStatus === null
+            ? "We could not load that site to confirm it is published by Framer. Check that it is live, then try again."
+            : `That site answered with ${entryStatus} when we asked for its home page, so there was nothing to export.`,
+        );
+      }
+
+      if (!detectFramer(entryHtml, new URL(`${origin}/`)).isFramer) {
+        throw new Error(
+          "That address is not serving a Framer site, so it cannot be exported. Only sites published by Framer are supported.",
+        );
+      }
 
       const files: Record<string, Uint8Array> = {};
       const pageList: string[] = [];

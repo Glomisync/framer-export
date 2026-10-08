@@ -89,6 +89,86 @@ export function detectFramer(html: string, parsed: URL): SiteDetection {
   return { isFramer: signals.length > 0, signals };
 }
 
+export interface PageDescription {
+  /** The document's `<title>`, trimmed to something displayable. */
+  title: string | null;
+  /** The `<meta name="generator">` value, which often names the builder. */
+  generator: string | null;
+}
+
+/** The named entities that turn up in page titles. */
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  quot: '"',
+  apos: "'",
+  lt: "<",
+  gt: ">",
+  nbsp: " ",
+  hellip: "\u2026",
+  mdash: "\u2014",
+  ndash: "\u2013",
+  lsquo: "\u2018",
+  rsquo: "\u2019",
+  ldquo: "\u201c",
+  rdquo: "\u201d",
+  trade: "\u2122",
+  copy: "\u00a9",
+  reg: "\u00ae",
+};
+
+/** A code point as text, or empty for anything out of range. */
+function fromCodePoint(code: number): string {
+  if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return "";
+  return String.fromCodePoint(code);
+}
+
+/**
+ * Strip tags and decode entities so a page title is safe to show.
+ *
+ * Numeric references matter here: titles routinely contain `&#8212;` and
+ * `&#8217;`, and leaving those raw would put mojibake in front of the user.
+ */
+function decodeHtmlText(value: string): string {
+  return value
+    .replace(/<[^>]*>/g, "")
+    .replace(/&#(\d+);/g, (_, code: string) =>
+      fromCodePoint(Number.parseInt(code, 10)),
+    )
+    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) =>
+      fromCodePoint(Number.parseInt(code, 16)),
+    )
+    .replace(
+      /&([a-z][a-z0-9]*);/gi,
+      (match, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? match,
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * What a fetched document says about itself.
+ *
+ * Used to explain a rejection: when an address is not a Framer site we can
+ * often still name what it is, which is far more useful to the user than a
+ * bare "not supported".
+ */
+export function describePage(html: string): PageDescription {
+  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  // Attribute order varies, so both shapes of the generator tag are matched.
+  const generator =
+    /<meta[^>]+name=["']generator["'][^>]+content=["']([^"']*)["']/i.exec(
+      html,
+    ) ??
+    /<meta[^>]+content=["']([^"']*)["'][^>]+name=["']generator["']/i.exec(html);
+
+  return {
+    title: title ? decodeHtmlText(title[1]).slice(0, 120) || null : null,
+    generator: generator
+      ? decodeHtmlText(generator[1]).slice(0, 80) || null
+      : null,
+  };
+}
+
 /** Same-origin page links found in a document. */
 export function extractLinks(html: string, base: string): string[] {
   const origin = new URL(base).origin;
