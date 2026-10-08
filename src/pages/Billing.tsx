@@ -20,8 +20,9 @@ const PLANS = [
     price: "Free",
     note: "Everything you need to pull a published Framer site out today.",
     features: [
-      "Full multi-page exports",
-      "Up to 25 pages per run",
+      "5 exports a month",
+      "One of them can be a full site",
+      "Single-page exports for the rest",
       "Images, fonts, and modules",
       "Download right away — nothing kept on our servers",
     ],
@@ -35,6 +36,7 @@ const PLANS = [
     featured: true,
     features: [
       "Everything in Free",
+      "No monthly export limits",
       "Store up to 10 site archives",
       "Re-download a kept archive any time",
       "Priority builds",
@@ -45,6 +47,7 @@ const PLANS = [
 ];
 
 const PRO_BENEFITS = [
+  "Export as often as you like — no monthly limits",
   "Store finished archives on Framer Copy",
   "Re-download a kept archive any time",
   "Priority builds when your export queue is busy",

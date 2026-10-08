@@ -23,7 +23,56 @@ import {
 /** How many full-site archives a pro account may keep stored at once. */
 export const MAX_STORED_ARCHIVES = 10;
 
+/**
+ * Free-plan allowance per calendar month, counted in exports. A full-site run
+ * and a single-page run each use one.
+ */
+export const FREE_MONTHLY_EXPORTS = 5;
+
+/** How many of those monthly exports may be a whole-site run. */
+export const FREE_FULL_SITE_PER_MONTH = 1;
+
+/** What an export pulls down. */
+export type ExportMode = "full" | "single";
+
 // ---- Helpers -------------------------------------------------------------
+
+/** The first instant of the current calendar month, UTC. */
+function startOfMonth(now = Date.now()): number {
+  const date = new Date(now);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+}
+
+/** The first instant of the next calendar month, UTC. */
+function startOfNextMonth(now = Date.now()): number {
+  const date = new Date(now);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
+}
+
+/** The fields monthly accounting needs from an export row. */
+type UsageRow = {
+  createdAt: number;
+  status: string;
+  mode?: ExportMode;
+};
+
+/**
+ * How much of this month's free allowance a set of exports has used.
+ *
+ * Failed builds are not counted — a site that could not be reached should not
+ * burn the month. Rows written before `mode` existed were all whole-site runs,
+ * so a missing mode counts as "full".
+ */
+function monthlyUsage(rows: UsageRow[]): { used: number; fullSiteUsed: number } {
+  const from = startOfMonth();
+  const counted = rows.filter(
+    (row) => row.createdAt >= from && row.status !== "failed",
+  );
+  return {
+    used: counted.length,
+    fullSiteUsed: counted.filter((row) => (row.mode ?? "full") === "full").length,
+  };
+}
 
 /** The authenticated user's id as a stable string, for storing on rows. */
 async function authIdString(ctx: any): Promise<string | null> {
@@ -44,6 +93,8 @@ async function requireAuthId(ctx: any): Promise<string> {
 export const createExport = mutation({
   args: {
     siteUrl: v.string(),
+    // Defaults to a whole-site run so older clients keep working.
+    mode: v.optional(v.union(v.literal("full"), v.literal("single"))),
   },
   handler: async (ctx, args) => {
     const authId = await getAuthUserId(ctx);
@@ -52,6 +103,7 @@ export const createExport = mutation({
 
     const account = await ctx.db.get(authId);
     const isPro = account?.plan === "pro";
+    const mode: ExportMode = args.mode ?? "full";
 
     const raw = args.siteUrl.trim();
     if (!raw) throw new Error("Enter the address of your published Framer site.");
@@ -85,6 +137,28 @@ export const createExport = mutation({
       throw new Error("Verify that you own this site before exporting it.");
     }
 
+    // Free accounts get a fixed number of exports each calendar month, only
+    // one of which may be a whole-site run. Pro accounts are not limited.
+    if (!isPro) {
+      const { used, fullSiteUsed } = monthlyUsage(
+        await ctx.db
+          .query("exports")
+          .withIndex("by_user", (q) => q.eq("userId", userId))
+          .collect(),
+      );
+
+      if (used >= FREE_MONTHLY_EXPORTS) {
+        throw new Error(
+          `You have used all ${FREE_MONTHLY_EXPORTS} free exports for this month. Your allowance resets on the 1st.`,
+        );
+      }
+      if (mode === "full" && fullSiteUsed >= FREE_FULL_SITE_PER_MONTH) {
+        throw new Error(
+          "Free accounts get one full-site export a month. Pick a single page instead, or wait for your allowance to reset.",
+        );
+      }
+    }
+
     // Pro accounts may keep up to MAX_STORED_ARCHIVES archives. When the limit
     // is reached, clear the oldest stored archive so there is room for this one.
     if (isPro) {
@@ -110,6 +184,7 @@ export const createExport = mutation({
       siteUrl,
       siteName,
       status: "queued",
+      mode,
       summary: "Queued for export…",
       pages: JSON.stringify([]),
       assets: JSON.stringify([]),
@@ -125,6 +200,7 @@ export const createExport = mutation({
       siteUrl,
       siteName,
       isPro,
+      mode,
     });
 
     return id;
@@ -295,27 +371,45 @@ export const getExport = query({
   },
 });
 
-/** The signed-in account's plan and how much storage it is using. */
+/** The signed-in account's plan, storage use, and this month's allowance. */
 export const myPlan = query({
   args: {},
   handler: async (ctx) => {
     const authId = await getAuthUserId(ctx);
     if (authId === null) {
-      return { plan: "free" as const, stored: 0, limit: MAX_STORED_ARCHIVES };
+      return {
+        plan: "free" as const,
+        stored: 0,
+        limit: MAX_STORED_ARCHIVES,
+        monthly: {
+          used: 0,
+          limit: FREE_MONTHLY_EXPORTS,
+          fullSiteUsed: 0,
+          fullSiteLimit: FREE_FULL_SITE_PER_MONTH,
+          resetsAt: startOfNextMonth(),
+        },
+      };
     }
     const account = await ctx.db.get(authId);
     const userId = String(authId);
-    const stored = (
-      await ctx.db
-        .query("exports")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .collect()
-    ).filter((doc) => doc.storageId !== null).length;
+    const rows = await ctx.db
+      .query("exports")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
+    const { used, fullSiteUsed } = monthlyUsage(rows);
 
     return {
       plan: account?.plan === "pro" ? ("pro" as const) : ("free" as const),
-      stored,
+      stored: rows.filter((doc) => doc.storageId !== null).length,
       limit: MAX_STORED_ARCHIVES,
+      monthly: {
+        used,
+        limit: FREE_MONTHLY_EXPORTS,
+        fullSiteUsed,
+        fullSiteLimit: FREE_FULL_SITE_PER_MONTH,
+        resetsAt: startOfNextMonth(),
+      },
     };
   },
 });

@@ -18,14 +18,16 @@ import { useAuth } from "@/hooks/use-auth";
 import { formatBytes, parseList } from "@/lib/export-format";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 import { motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Copy,
+  FileText,
   Globe,
+  Layers,
   Loader2,
   Plus,
   Search,
@@ -48,6 +50,14 @@ const STATUS_LABELS: Record<string, string> = {
 
 /** What the last site check found, straight from the Convex action. */
 type Inspection = FunctionReturnType<typeof api.verifySite.inspectSite>;
+
+/**
+ * What an export pulls down.
+ *
+ * "full" walks every page linked from the submitted address. "single" captures
+ * that address — and only that address — as one page.
+ */
+type ExportMode = "full" | "single";
 
 /** A destructive action waiting on the user's confirmation. */
 type Confirmation =
@@ -158,8 +168,44 @@ export default function Export() {
   const [exporting, setExporting] = useState(false);
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
   const [working, setWorking] = useState(false);
+  const [mode, setMode] = useState<ExportMode>("full");
 
   const busy = inspecting || verifying || exporting;
+
+  /**
+   * Free accounts get a fixed number of exports each calendar month, only one
+   * of which may be a full-site walk. Pro accounts are not limited. The server
+   * enforces the same rules, so these flags only shape what the form offers.
+   */
+  const pro = plan?.plan === "pro";
+  const monthly = plan?.monthly;
+  const usedThisMonth = monthly?.used ?? 0;
+  const monthlyLimit = monthly?.limit ?? 5;
+  const remainingExports = Math.max(monthlyLimit - usedThisMonth, 0);
+  const fullSiteLeft = Math.max(
+    (monthly?.fullSiteLimit ?? 1) - (monthly?.fullSiteUsed ?? 0),
+    0,
+  );
+  // While the plan query is still loading we let the form through; the mutation
+  // is the real gate.
+  const canExport = plan === undefined || pro || remainingExports > 0;
+  const canFullSite = plan === undefined || pro || fullSiteLeft > 0;
+  // A free account that has spent its one full-site run only gets single pages
+  // for the rest of the month.
+  const activeMode: ExportMode = canFullSite ? mode : "single";
+
+  const resetsOn = monthly ? format(new Date(monthly.resetsAt), "MMMM d") : "";
+  // Stay quiet until the real numbers arrive rather than showing placeholders.
+  const modeHint =
+    plan === undefined
+      ? ""
+      : pro
+        ? "Pro \u00b7 no monthly limits."
+        : !canExport
+          ? `You have used all ${monthlyLimit} free exports for this month. Resets ${resetsOn}.`
+          : canFullSite
+            ? `Free \u00b7 ${remainingExports} of ${monthlyLimit} exports left this month \u00b7 1 full-site run available.`
+            : `Free \u00b7 ${remainingExports} of ${monthlyLimit} exports left this month \u00b7 full-site already used, single pages only.`;
 
   /** Totals across everything in the account, derived from the history list. */
   const stats = useMemo(() => {
@@ -202,12 +248,15 @@ export default function Export() {
   const startExport = async (origin: string, siteName: string) => {
     setExporting(true);
     try {
-      await createExport({ siteUrl: origin });
+      await createExport({ siteUrl: origin, mode: activeMode });
       setSiteUrl("");
       setResult(null);
-      toast("Export started", {
-        description: `${siteName} is being gathered now.`,
-      });
+      toast(
+        activeMode === "single" ? "Single-page export started" : "Full-site export started",
+        {
+          description: `${siteName} is being gathered now.`,
+        },
+      );
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -295,9 +344,9 @@ export default function Export() {
         </p>
         {plan && (
           <p className="mt-4 text-[13px] text-canvas-faint">
-            {plan.plan === "pro"
+            {pro
               ? `Pro \u00b7 ${plan.stored} of ${plan.limit} archives stored on our servers`
-              : "Free \u00b7 archives are not stored on our servers"}
+              : `Free \u00b7 ${remainingExports} of ${monthlyLimit} exports left this month`}
           </p>
         )}
       </motion.div>
@@ -321,34 +370,70 @@ export default function Export() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.05 }}
         onSubmit={handleSubmit}
-        className="mt-6 flex flex-col gap-3 rounded-[20px] border border-panel-border bg-panel p-4 sm:flex-row sm:items-center"
+        className="mt-6 flex flex-col gap-3 rounded-[20px] border border-panel-border bg-panel p-4"
       >
-        <div className="relative flex-1 flex items-center gap-3 rounded-[10px] border border-panel-border bg-canvas p-2">
-          <Globe className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
-          <Input
-            value={siteUrl}
-            onChange={(event) => setSiteUrl(event.target.value)}
-            placeholder="my-studio.framer.website"
-            className="h-11 rounded-[10px] border-panel-border! bg-canvas! pl-10 text-canvas-foreground! placeholder:text-canvas-faint! border-0!"
-            disabled={busy}
-            aria-label="Published Framer site address"
-          />
-          {inspecting && (
-            <SquareLoader className="ml-auto shrink-0" />
-          )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex rounded-full border border-panel-border bg-canvas p-1">
+            <button
+              type="button"
+              onClick={() => setMode("full")}
+              disabled={busy || !canFullSite}
+              aria-pressed={activeMode === "full"}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                activeMode === "full"
+                  ? "bg-canvas-foreground text-canvas"
+                  : "text-canvas-muted hover:text-canvas-foreground"
+              }`}
+            >
+              <Layers className="size-3.5" />
+              Full site
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("single")}
+              disabled={busy}
+              aria-pressed={activeMode === "single"}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                activeMode === "single"
+                  ? "bg-canvas-foreground text-canvas"
+                  : "text-canvas-muted hover:text-canvas-foreground"
+              }`}
+            >
+              <FileText className="size-3.5" />
+              Single page
+            </button>
+          </div>
+          <p className="text-[13px] text-canvas-faint">{modeHint}</p>
         </div>
-        <Button
-          type="submit"
-          disabled={busy}
-          className="h-11 cursor-pointer rounded-full bg-canvas-foreground! px-4 text-[15px] font-medium text-canvas! hover:opacity-90!"
-        >
-          {inspecting ? (
-            <SquareLoader className="h-[14px] w-[14px] shrink-0" />
-          ) : (
-            <Search className="size-4" />
-          )}
-          Check site
-        </Button>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1 flex items-center gap-3 rounded-[10px] border border-panel-border bg-canvas p-2">
+            <Globe className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
+            <Input
+              value={siteUrl}
+              onChange={(event) => setSiteUrl(event.target.value)}
+              placeholder="my-studio.framer.website"
+              className="h-11 rounded-[10px] border-panel-border! bg-canvas! pl-10 text-canvas-foreground! placeholder:text-canvas-faint! border-0!"
+              disabled={busy}
+              aria-label="Published Framer site address"
+            />
+            {inspecting && (
+              <SquareLoader className="ml-auto shrink-0" />
+            )}
+          </div>
+          <Button
+            type="submit"
+            disabled={busy}
+            className="h-11 cursor-pointer rounded-full bg-canvas-foreground! px-4 text-[15px] font-medium text-canvas! hover:opacity-90!"
+          >
+            {inspecting ? (
+              <SquareLoader className="h-[14px] w-[14px] shrink-0" />
+            ) : (
+              <Search className="size-4" />
+            )}
+            Check site
+          </Button>
+        </div>
       </motion.form>
 
       {result && (
@@ -473,7 +558,7 @@ export default function Export() {
               <Button
                 type="button"
                 onClick={() => void startExport(result.origin, result.siteName)}
-                disabled={busy}
+                disabled={busy || !canExport}
                 className="h-11 shrink-0 cursor-pointer rounded-full bg-canvas-foreground! px-4 text-[15px] font-medium text-canvas! hover:opacity-90!"
               >
                 {exporting ? (
@@ -539,7 +624,7 @@ export default function Export() {
                 <Button
                   type="button"
                   variant="ghost"
-                  disabled={busy}
+                  disabled={busy || !canExport}
                   onClick={() => void startExport(site.origin, site.siteName)}
                   className="h-9 shrink-0 cursor-pointer rounded-full px-3 text-[13px] text-canvas-foreground! hover:bg-pill!"
                 >

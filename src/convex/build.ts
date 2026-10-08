@@ -19,7 +19,10 @@ import { internalAction } from "./_generated/server";
 
 // ---- Limits --------------------------------------------------------------
 
+// Largest site we will walk. "Full site" runs may reach this many pages.
 const MAX_PAGES = 25;
+// A single-page run captures the submitted address and nothing else.
+const SINGLE_PAGE_LIMIT = 1;
 const MAX_ASSETS = 250;
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 45 * 1024 * 1024;
@@ -372,11 +375,15 @@ export const buildExport = internalAction({
     siteUrl: v.string(),
     siteName: v.string(),
     isPro: v.boolean(),
+    // "full" walks every page linked from the entry page; "single" captures
+    // only the entry page itself.
+    mode: v.union(v.literal("full"), v.literal("single")),
   },
   handler: async (ctx, args) => {
-    const { exportId, siteUrl, isPro } = args;
+    const { exportId, siteUrl, isPro, mode } = args;
     try {
       const origin = new URL(siteUrl).origin;
+      const maxPages = mode === "single" ? SINGLE_PAGE_LIMIT : MAX_PAGES;
 
       const files: Record<string, Uint8Array> = {};
       const pageList: string[] = [];
@@ -392,7 +399,7 @@ export const buildExport = internalAction({
 
       while (
         queue.length > 0 &&
-        pageList.length < MAX_PAGES &&
+        pageList.length < maxPages &&
         totalBytes < MAX_TOTAL_BYTES
       ) {
         const pageUrl = queue.shift()!;
@@ -432,7 +439,7 @@ export const buildExport = internalAction({
           if (ext === "" || ext === "html" || ext === "htm") {
             // Only walk pages that live on the same site.
             if (ref.origin !== origin) continue;
-            if (queue.length + pageList.length < MAX_PAGES * 3) {
+            if (queue.length + pageList.length < maxPages * 3) {
               queue.push(ref);
             }
           } else if (ASSET_EXTENSIONS.has(ext)) {
@@ -540,7 +547,8 @@ export const buildExport = internalAction({
       const blob = new Blob([zipped], { type: "application/zip" });
       const storageId = await ctx.storage.store(blob);
 
-      const summary = `${pageList.length} ${pageList.length === 1 ? "page" : "pages"} · ${writtenAssets.length} ${writtenAssets.length === 1 ? "asset" : "assets"} · ${formatBytes(totalBytes)}`;
+      const kind = mode === "single" ? "Single page" : "Full site";
+      const summary = `${kind} · ${pageList.length} ${pageList.length === 1 ? "page" : "pages"} · ${writtenAssets.length} ${writtenAssets.length === 1 ? "asset" : "assets"} · ${formatBytes(totalBytes)}`;
 
       await ctx.runMutation(internal.exports.finalizeExport, {
         exportId,

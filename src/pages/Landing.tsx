@@ -77,8 +77,8 @@ const CAPTURED = [
 const STATS = [
   {
     value: "25",
-    label: "Pages per export",
-    body: "Your home page plus every linked page is captured in one run.",
+    label: "Pages per full-site run",
+    body: "A whole site in one run. Free accounts get one of those a month, plus single pages.",
   },
   {
     value: "0",
@@ -192,8 +192,9 @@ const PRICING = [
     note: "Everything you need to get your site out today.",
     featured: false,
     features: [
-      "Full multi-page exports",
-      "Up to 25 pages per run",
+      "5 exports a month",
+      "One of them can be a full site",
+      "Single-page exports for the rest",
       "Images, fonts, and modules",
       "Download right away — nothing kept on our servers",
     ],

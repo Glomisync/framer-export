@@ -47,6 +47,10 @@ const schema = defineSchema(
       siteName: v.string(),
       // queued | building | ready | failed | downloaded
       status: v.string(),
+      // What was pulled down: "full" walked every linked page (up to the
+      // build's MAX_PAGES), "single" captured only the submitted address.
+      // Free accounts get one "full" run per calendar month.
+      mode: v.optional(v.union(v.literal("full"), v.literal("single"))),
       // Human-readable summary: pages, assets, total size.
       summary: v.string(),
       // Populated when a build fails so the UI can explain what went wrong.
