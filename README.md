@@ -36,11 +36,11 @@ You must follow these conventions when using authentication.
 
 ## Auth is already set up.
 
-All convex authentication functions are already set up. The auth currently uses email OTP and anonymous users, but can support more.
+All convex authentication functions are already set up. Auth is email + password only: no one-time codes, no confirmation emails, and no anonymous sign-in. There is no password reset, so a forgotten password cannot be recovered without an admin.
 
-The email OTP configuration is defined in `src/convex/auth/emailOtp.ts`. DO NOT MODIFY THIS FILE.
+The provider list is defined in `src/convex/auth.ts`.
 
-Also, DO NOT MODIFY THESE AUTH FILES: `src/convex/auth.config.ts` and `src/convex/auth.ts`.
+Treat `src/convex/auth.config.ts` and `src/convex/auth.ts` as read-only: only change them when you are deliberately adding or removing an auth provider.
 
 ## Using Convex Auth on the backend
 
