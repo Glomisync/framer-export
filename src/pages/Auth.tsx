@@ -9,20 +9,21 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-} from "@/components/ui/input-otp";
 import { SquareLoader } from "@/components/ui/square-loader";
 import { useAuth } from "@/hooks/use-auth";
-import { ArrowRight, Mail } from "lucide-react";
+import { ArrowRight, Lock, Mail } from "lucide-react";
 import { type FormEvent, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 interface AuthProps {
   redirectAfterAuth?: string;
 }
+
+/** Signing up and signing in are the same form; only the `flow` differs. */
+type Mode = "signUp" | "signIn";
+
+/** Matches the default requirement enforced by the Password provider. */
+const MIN_PASSWORD_LENGTH = 8;
 
 function resolveRedirectAfterAuth(
   returnTo: string | null,
@@ -34,6 +35,32 @@ function resolveRedirectAfterAuth(
   return fallback;
 }
 
+/**
+ * The provider reports failures with terse messages. Translate the two we can
+ * explain, and otherwise show what the provider actually said so a real failure
+ * is never hidden behind a friendlier-sounding one.
+ */
+function describeSignInError(error: unknown, mode: Mode): string {
+  const message =
+    error instanceof Error && error.message
+      ? error.message
+      : String(error ?? "");
+
+  if (/invalid credentials/i.test(message)) {
+    return mode === "signIn"
+      ? "That email and password don't match an account. Check them, or create an account instead."
+      : "That email already has an account, and the password didn't match it. Sign in instead, or use a different email.";
+  }
+  if (/already exists|unique/i.test(message)) {
+    return "An account already exists for that email. Sign in instead.";
+  }
+  if (/invalid password/i.test(message)) {
+    return `Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`;
+  }
+
+  return message || "Something went wrong. Please try again.";
+}
+
 function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const { isLoading: authLoading, isAuthenticated, signIn } = useAuth();
   const navigate = useNavigate();
@@ -43,9 +70,9 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     redirectAfterAuth,
   );
 
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [mode, setMode] = useState<Mode>("signUp");
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,45 +83,40 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   }, [authLoading, isAuthenticated, navigate, redirect]);
 
   const normalizedEmail = email.trim().toLowerCase();
+  const isSignUp = mode === "signUp";
 
-  const handleSendCode = async (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+
     if (!normalizedEmail || !normalizedEmail.includes("@")) {
       setError("Enter a valid email address.");
       return;
     }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`);
+      return;
+    }
+
     setIsSubmitting(true);
     setError(null);
+
     try {
-      await signIn("email-otp", { email: normalizedEmail });
-      setStep("code");
+      await signIn("password", {
+        email: normalizedEmail,
+        password,
+        flow: mode,
+      });
+      navigate(redirect);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not send the sign-in code.",
-      );
+      setError(describeSignInError(err, mode));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleVerify = async (event: FormEvent) => {
-    event.preventDefault();
-    if (code.trim().length < 6) {
-      setError("Enter the 6-digit code from your email.");
-      return;
-    }
-    setIsSubmitting(true);
+  const switchMode = () => {
+    setMode(isSignUp ? "signIn" : "signUp");
     setError(null);
-    try {
-      await signIn("email-otp", { email: normalizedEmail, code: code.trim() });
-      navigate(redirect);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "That code is not valid.",
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   return (
@@ -113,102 +135,74 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
               </button>
             </div>
             <CardTitle className="font-display text-[24px] font-medium tracking-[-0.02em]">
-              {step === "email" ? "Sign in" : "Check your email"}
+              {isSignUp ? "Create your account" : "Sign in"}
             </CardTitle>
             <CardDescription className="text-canvas-muted">
-              {step === "email"
+              {isSignUp
                 ? "You must be at least 13 to use Framer Copy. By continuing, you agree to our Terms and Privacy Policy."
-                : `We sent a code to ${normalizedEmail}.`}
+                : "Welcome back. Pick up where your last export left off."}
             </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-3">
-            {step === "email" ? (
-              <form className="space-y-3" onSubmit={handleSendCode}>
-                <p className="text-[13px] text-canvas-muted">
-                  Enter the email you use for Framer and we&apos;ll send a code
-                  to verify your account.
-                </p>
-                <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
-                  <Input
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    disabled={isSubmitting}
-                    className="h-12 rounded-full border-panel-border bg-canvas! pl-10 text-[15px] text-canvas-foreground! placeholder:text-canvas-faint!"
-                  />
-                </div>
-
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  className="h-12 w-full cursor-pointer rounded-full bg-pill! text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
+            <form className="space-y-3" onSubmit={handleSubmit}>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
+                <Input
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
                   disabled={isSubmitting}
-                >
-                  {isSubmitting ? (
-                    <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
-                  ) : (
-                    <ArrowRight className="mr-2 size-4" />
-                  )}
-                  Send code
-                </Button>
-              </form>
-            ) : (
-              <form className="space-y-3" onSubmit={handleVerify}>
-                <p className="text-[13px] text-canvas-muted">
-                  Enter the 6-digit code we sent to your email.
-                </p>
-                <div className="flex justify-center">
-                  <InputOTP
-                    maxLength={6}
-                    value={code}
-                    onChange={setCode}
-                    disabled={isSubmitting}
-                  >
-                    <InputOTPGroup>
-                      <InputOTPSlot index={0} />
-                      <InputOTPSlot index={1} />
-                      <InputOTPSlot index={2} />
-                      <InputOTPSlot index={3} />
-                      <InputOTPSlot index={4} />
-                      <InputOTPSlot index={5} />
-                    </InputOTPGroup>
-                  </InputOTP>
-                </div>
+                  className="h-12 rounded-full border-panel-border bg-canvas! pl-10 text-[15px] text-canvas-foreground! placeholder:text-canvas-faint!"
+                />
+              </div>
 
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  className="h-12 w-full cursor-pointer rounded-full bg-pill! text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
+                <Input
+                  type="password"
+                  autoComplete={isSignUp ? "new-password" : "current-password"}
+                  placeholder={
+                    isSignUp
+                      ? `Password — at least ${MIN_PASSWORD_LENGTH} characters`
+                      : "Password"
+                  }
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
                   disabled={isSubmitting}
-                >
-                  {isSubmitting ? (
-                    <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
-                  ) : (
-                    <ArrowRight className="mr-2 size-4" />
-                  )}
-                  Verify and continue
-                </Button>
+                  className="h-12 rounded-full border-panel-border bg-canvas! pl-10 text-[15px] text-canvas-foreground! placeholder:text-canvas-faint!"
+                />
+              </div>
 
-                <button
-                  type="button"
-                  className="w-full cursor-pointer text-center text-[13px] text-canvas-muted transition-colors hover:text-canvas-foreground"
-                  onClick={() => {
-                    setStep("email");
-                    setCode("");
-                    setError(null);
-                  }}
-                  disabled={isSubmitting}
-                >
-                  Use a different email
-                </button>
-              </form>
-            )}
+              <Button
+                type="submit"
+                variant="secondary"
+                className="h-12 w-full cursor-pointer rounded-full bg-pill! text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
+                ) : (
+                  <ArrowRight className="mr-2 size-4" />
+                )}
+                {isSignUp ? "Create account" : "Sign in"}
+              </Button>
+            </form>
 
             {error && <p className="text-[13px] text-destructive">{error}</p>}
+
+            <button
+              type="button"
+              className="w-full cursor-pointer text-center text-[13px] text-canvas-muted transition-colors hover:text-canvas-foreground"
+              onClick={switchMode}
+              disabled={isSubmitting}
+            >
+              {isSignUp
+                ? "Already have an account? Sign in"
+                : "New to Framer Copy? Create an account"}
+            </button>
           </CardContent>
 
           <CardFooter className="border-t border-panel-border bg-canvas/40 px-6 py-4 text-center text-[13px] text-canvas-faint">

@@ -2,9 +2,12 @@
 
 import { convexAuth } from "@convex-dev/auth/server";
 import { Anonymous } from "@convex-dev/auth/providers/Anonymous";
-import { emailOtp } from "./auth/emailOtp";
+import { Password } from "@convex-dev/auth/providers/Password";
 
-
+// Email + password is the only way to sign in to this project. No one-time
+// code and no confirmation email is ever sent: Convex Auth only emails a code
+// when an email provider is passed to the Password provider's `verify`
+// option, and `verify` is deliberately left unset here.
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
-  providers: [emailOtp, Anonymous],
+  providers: [Password, Anonymous],
 });
