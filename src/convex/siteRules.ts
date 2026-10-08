@@ -13,6 +13,17 @@ export function normalizeSiteUrl(raw: string): URL {
     throw new Error("Enter the address of your published Framer site.");
   }
 
+  // Any scheme other than http/https has to be rejected by name. Without this
+  // "ftp://example.com" is read as a bare host, prefixed to
+  // "https://ftp://example.com", and reported as an unreachable host called
+  // "ftp" — which tells the user nothing about what actually went wrong.
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(trimmed);
+  if (scheme && !/^https?$/i.test(scheme[1])) {
+    throw new Error(
+      `Only http and https addresses are supported — “${scheme[1]}:” is not.`,
+    );
+  }
+
   const withProtocol = /^https?:\/\//i.test(trimmed)
     ? trimmed
     : `https://${trimmed}`;

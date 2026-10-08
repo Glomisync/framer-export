@@ -6,6 +6,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
+import { normalizeSiteUrl, siteNameFrom, siteOrigin } from "./siteRules";
 
 /**
  * VERSION 1: whole multi-page Framer sites, exported by Framer users only.
@@ -105,27 +106,15 @@ export const createExport = mutation({
     const isPro = account?.plan === "pro";
     const mode: ExportMode = args.mode ?? "full";
 
-    const raw = args.siteUrl.trim();
-    if (!raw) throw new Error("Enter the address of your published Framer site.");
-
-    // Normalize into an absolute https URL before anything else touches it.
-    const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-    let parsed: URL;
-    try {
-      parsed = new URL(withProtocol);
-    } catch {
-      throw new Error("That does not look like a valid site address.");
-    }
-    if (!/^https?:$/.test(parsed.protocol)) {
-      throw new Error("Only http and https addresses are supported.");
-    }
+    // The same parser the dashboard uses, so the two can never disagree about
+    // what a pasted address means.
+    const parsed = normalizeSiteUrl(args.siteUrl);
     const siteUrl = parsed.toString();
-    const siteName =
-      parsed.hostname.replace(/^www\./, "") || "framer-site";
+    const siteName = siteNameFrom(parsed);
 
     // Only sites this account has proven it owns may be exported. Verification
     // is remembered per site, so this passes silently after the first success.
-    const origin = parsed.origin;
+    const origin = siteOrigin(parsed);
     const verification = await ctx.db
       .query("siteVerifications")
       .withIndex("by_user_origin", (q) =>
