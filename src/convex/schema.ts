@@ -34,6 +34,18 @@ const schema = defineSchema(
       // Billing tier. Missing/"free" keeps no archives on the server; "pro" may
       // keep up to MAX_STORED_ARCHIVES full-site archives stored at a time.
       plan: v.optional(v.union(v.literal("free"), v.literal("pro"))),
+
+      // Polar billing linkage, written only by the verified webhook.
+      // The customer Polar keeps for this account, so the portal can be opened
+      // and support can correlate the two sides.
+      polarCustomerId: v.optional(v.string()),
+      // The subscription currently granting (or that last granted) Pro. Kept so
+      // a late event from a replaced subscription cannot revoke a newer one.
+      polarSubscriptionId: v.optional(v.string()),
+      // Polar's status: active | trialing | past_due | canceled | paused | …
+      subscriptionStatus: v.optional(v.string()),
+      // When the current paid period ends, for "renews on…" copy.
+      subscriptionCurrentPeriodEnd: v.optional(v.number()),
     }).index("email", ["email"]), // index for the email. do not remove or modify
 
     // one row per exported Framer site.

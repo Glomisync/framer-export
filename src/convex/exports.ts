@@ -3,10 +3,13 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import {
   internalMutation,
+  internalQuery,
   mutation,
   query,
+  type MutationCtx,
 } from "./_generated/server";
 import { normalizeSiteUrl, siteNameFrom, siteOrigin } from "./siteRules";
+import { grantsPro, shouldApplyEvent } from "./subscriptionRules";
 
 /**
  * VERSION 1: whole multi-page Framer sites, exported by Framer users only.
@@ -86,6 +89,29 @@ async function requireAuthId(ctx: any): Promise<string> {
   const id = await getAuthUserId(ctx);
   if (id === null) throw new Error("You must be signed in.");
   return String(id);
+}
+
+/**
+ * Delete every archive this account still has stored, clearing `storageId` on
+ * each row. Called when an account drops to free, whether from a billing
+ * webhook or from an operator, so a downgrade can never keep holding space.
+ */
+async function reclaimStoredArchives(
+  ctx: MutationCtx,
+  userId: string,
+): Promise<void> {
+  const stored = (
+    await ctx.db
+      .query("exports")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect()
+  ).filter((doc) => doc.storageId !== null);
+
+  for (const doc of stored) {
+    if (!doc.storageId) continue;
+    await ctx.storage.delete(doc.storageId);
+    await ctx.db.patch(doc._id, { storageId: null });
+  }
 }
 
 // ---- Mutations -----------------------------------------------------------
@@ -274,20 +300,80 @@ export const setUserPlan = internalMutation({
   handler: async (ctx, args) => {
     await ctx.db.patch(args.userId, { plan: args.plan });
     if (args.plan !== "free") return;
+    await reclaimStoredArchives(ctx, String(args.userId));
+  },
+});
 
-    const userId = String(args.userId);
-    const stored = (
-      await ctx.db
-        .query("exports")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .collect()
-    ).filter((doc) => doc.storageId !== null);
-
-    for (const doc of stored) {
-      if (!doc.storageId) continue;
-      await ctx.storage.delete(doc.storageId);
-      await ctx.db.patch(doc._id, { storageId: null });
+/**
+ * Apply a Polar subscription event to an account.
+ *
+ * Only the webhook calls this, and only after the signature has been verified,
+ * so the arguments are trusted. It is still defensive about the account id,
+ * because a subscription can name an account that no longer exists.
+ */
+export const applyPolarSubscription = internalMutation({
+  args: {
+    userId: v.string(),
+    subscriptionId: v.string(),
+    status: v.string(),
+    customerId: v.optional(v.string()),
+    currentPeriodEnd: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const accountId = ctx.db.normalizeId("users", args.userId);
+    if (accountId === null) {
+      return { applied: false, reason: "no such account" };
     }
+    const account = await ctx.db.get(accountId);
+    if (!account) return { applied: false, reason: "no such account" };
+
+    if (
+      !shouldApplyEvent({
+        subscriptionId: args.subscriptionId,
+        status: args.status,
+        storedSubscriptionId: account.polarSubscriptionId,
+      })
+    ) {
+      return { applied: false, reason: "superseded by a newer subscription" };
+    }
+    const isPro = grantsPro(args.status);
+
+    await ctx.db.patch(accountId, {
+      plan: isPro ? "pro" : "free",
+      polarSubscriptionId: args.subscriptionId,
+      subscriptionStatus: args.status,
+      ...(args.customerId ? { polarCustomerId: args.customerId } : {}),
+      ...(args.currentPeriodEnd !== undefined
+        ? { subscriptionCurrentPeriodEnd: args.currentPeriodEnd }
+        : {}),
+    });
+
+    if (!isPro) await reclaimStoredArchives(ctx, args.userId);
+
+    return {
+      applied: true,
+      reason: `${args.status} → ${isPro ? "pro" : "free"}`,
+    };
+  },
+});
+
+/**
+ * The email and plan for an account, for the billing action to read.
+ *
+ * Internal, and takes the user id as an argument rather than reading the
+ * session, so the caller decides which account is being billed.
+ */
+export const billingAccount = internalQuery({
+  args: { userId: v.string() },
+  handler: async (ctx, args) => {
+    const accountId = ctx.db.normalizeId("users", args.userId);
+    if (accountId === null) return null;
+    const account = await ctx.db.get(accountId);
+    if (!account) return null;
+    return {
+      email: account.email ?? null,
+      plan: account.plan === "pro" ? ("pro" as const) : ("free" as const),
+    };
   },
 });
 
@@ -377,6 +463,11 @@ export const myPlan = query({
           fullSiteLimit: FREE_FULL_SITE_PER_MONTH,
           resetsAt: startOfNextMonth(),
         },
+        subscription: {
+          status: null as string | null,
+          currentPeriodEnd: null as number | null,
+          hasSubscription: false,
+        },
       };
     }
     const account = await ctx.db.get(authId);
@@ -398,6 +489,13 @@ export const myPlan = query({
         fullSiteUsed,
         fullSiteLimit: FREE_FULL_SITE_PER_MONTH,
         resetsAt: startOfNextMonth(),
+      },
+      // What Polar last told us about this account's subscription, so billing
+      // can show "renews on…" or "cancelled" instead of guessing from `plan`.
+      subscription: {
+        status: account?.subscriptionStatus ?? null,
+        currentPeriodEnd: account?.subscriptionCurrentPeriodEnd ?? null,
+        hasSubscription: Boolean(account?.polarSubscriptionId),
       },
     };
   },

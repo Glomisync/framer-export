@@ -30,6 +30,46 @@ The convex server has a separate set of environment variables that are accessibl
 Currently, these variables include auth-specific keys: JWKS, JWT_PRIVATE_KEY, and SITE_URL.
 
 
+# Billing (Polar)
+
+Pro is sold through Polar. Nothing about billing is mocked: the checkout, the
+customer portal, and the webhook that actually grants Pro all talk to Polar.
+
+These server-side variables drive it:
+
+| Variable | Purpose |
+| --- | --- |
+| `POLAR_ACCESS_TOKEN` | Organization access token (`polar_oat_…`) for creating checkouts and portal sessions |
+| `POLAR_PRO_PRODUCT_ID` | The Pro product's id |
+| `POLAR_WEBHOOK_SECRET` | The webhook endpoint's signing secret (`whsec_…`) |
+| `POLAR_SERVER` | Set to `sandbox` to use Polar's sandbox; anything else means production |
+| `APP_URL` | Optional. The public site origin used for checkout return URLs. Falls back to the browser's own origin, which is what a preview environment needs |
+
+Create a webhook in Polar pointed at
+`https://<deployment>.convex.site/polar/webhook` and subscribe it to the
+`subscription.*` events. `/billing` prints the exact URL whenever a variable is
+missing. Leave `POLAR_WEBHOOK_SECRET` unset and a completed payment can never be
+confirmed, so the plan will not change.
+
+How a plan changes:
+
+1. `/billing` calls `polar.createProCheckout`, which creates a checkout naming
+the account's id as both `external_customer_id` and metadata.
+2. Polar delivers `subscription.*` events to the route in `src/convex/http.ts`.
+3. `polar.handlePolarWebhook` verifies the signature and checks the timestamp,
+then `exports.applyPolarSubscription` writes `plan` on the user row.
+
+Nothing the browser can call writes `plan`. `exports.setUserPlan` stays as an
+operator override to be run from the Convex dashboard.
+
+Two pieces are deliberately separated from Convex so they can be tested
+directly: `src/convex/polarSignature.ts` (signature verification, which accepts
+both of Polar's signing schemes — Standard Webhooks for secrets created on or
+after 2026-09-08, and the older raw-string key before that) and
+`src/convex/subscriptionRules.ts` (which statuses grant Pro, and why a late event
+from a replaced subscription must not revoke a newer one).
+
+
 # Using Authentication (Important!)
 
 You must follow these conventions when using authentication.
