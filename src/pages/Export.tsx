@@ -527,8 +527,8 @@ export default function Export() {
                   <span className="text-canvas-foreground">
                     {result.siteName}
                   </span>{" "}
-                  did not load — {result.reason}. Check that the address is
-                  spelled right and that the site is published, then try again.
+                  did not load. {result.reason} Check that the address is spelled
+                  right and that the site is published, then try again.
                 </p>
                 <dl className="mt-4 space-y-1.5 rounded-[12px] border border-panel-border bg-canvas p-4 text-[13px]">
                   <Detected label="Checked" value={`${result.origin}/`} />

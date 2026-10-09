@@ -7,7 +7,9 @@ import {
   mutation,
   query,
   type MutationCtx,
+  type QueryCtx,
 } from "./_generated/server";
+import { enforceRateLimits, exportStartRequests } from "./rateLimits";
 import { normalizeSiteUrl, siteNameFrom, siteOrigin } from "./siteRules";
 import { grantsPro, shouldApplyEvent } from "./subscriptionRules";
 
@@ -26,6 +28,16 @@ import { grantsPro, shouldApplyEvent } from "./subscriptionRules";
 
 /** How many full-site archives a pro account may keep stored at once. */
 export const MAX_STORED_ARCHIVES = 10;
+
+/**
+ * How many builds one account may have running at once.
+ *
+ * Each build fetches a whole site, so this is the most expensive thing an
+ * account can ask for and the one worth queueing. Pro gets a few more at once;
+ * it buys volume, not the right to run an unbounded number of scrapes.
+ */
+const MAX_CONCURRENT_BUILDS_FREE = 1;
+const MAX_CONCURRENT_BUILDS_PRO = 3;
 
 /**
  * Free-plan allowance per calendar month, counted in exports. A full-site run
@@ -79,13 +91,15 @@ function monthlyUsage(rows: UsageRow[]): { used: number; fullSiteUsed: number } 
 }
 
 /** The authenticated user's id as a stable string, for storing on rows. */
-async function authIdString(ctx: any): Promise<string | null> {
+async function authIdString(
+  ctx: QueryCtx | MutationCtx,
+): Promise<string | null> {
   const id = await getAuthUserId(ctx);
   return id === null ? null : String(id);
 }
 
 /** Throw if there is no authenticated session, returning the auth id string. */
-async function requireAuthId(ctx: any): Promise<string> {
+async function requireAuthId(ctx: QueryCtx | MutationCtx): Promise<string> {
   const id = await getAuthUserId(ctx);
   if (id === null) throw new Error("You must be signed in.");
   return String(id);
@@ -152,15 +166,16 @@ export const createExport = mutation({
       throw new Error("Verify that you own this site before exporting it.");
     }
 
+    // Read this account's exports once; every check below is about them.
+    const rows = await ctx.db
+      .query("exports")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
     // Free accounts get a fixed number of exports each calendar month, only
     // one of which may be a whole-site run. Pro accounts are not limited.
     if (!isPro) {
-      const { used, fullSiteUsed } = monthlyUsage(
-        await ctx.db
-          .query("exports")
-          .withIndex("by_user", (q) => q.eq("userId", userId))
-          .collect(),
-      );
+      const { used, fullSiteUsed } = monthlyUsage(rows);
 
       if (used >= FREE_MONTHLY_EXPORTS) {
         throw new Error(
@@ -174,15 +189,31 @@ export const createExport = mutation({
       }
     }
 
+    // A build that is still running is still fetching a site. Letting one
+    // account start the next one mid-build is how a queue becomes a stall.
+    const building = rows.filter(
+      (doc) => doc.status === "queued" || doc.status === "building",
+    ).length;
+    const allowedBuilding = isPro
+      ? MAX_CONCURRENT_BUILDS_PRO
+      : MAX_CONCURRENT_BUILDS_FREE;
+    if (building >= allowedBuilding) {
+      throw new Error(
+        building === 1
+          ? "You already have an export building. Wait for it to finish, then start the next one."
+          : `You already have ${building} exports building. Wait for them to finish, then start the next one.`,
+      );
+    }
+
+    // Bursts, and how much of one site free accounts may export in a day.
+    // Recorded only if every limit allows this one, so a refusal never spends
+    // an allowance.
+    await enforceRateLimits(ctx, exportStartRequests({ userId, isPro, origin }));
+
     // Pro accounts may keep up to MAX_STORED_ARCHIVES archives. When the limit
     // is reached, clear the oldest stored archive so there is room for this one.
     if (isPro) {
-      const stored = (
-        await ctx.db
-          .query("exports")
-          .withIndex("by_user", (q) => q.eq("userId", userId))
-          .collect()
-      ).filter((doc) => doc.storageId !== null);
+      const stored = rows.filter((doc) => doc.storageId !== null);
 
       if (stored.length >= MAX_STORED_ARCHIVES) {
         stored.sort((a, b) => a.createdAt - b.createdAt);

@@ -93,6 +93,15 @@ const schema = defineSchema(
       .index("by_user", ["userId"])
       .index("by_createdAt", ["createdAt"]),
 
+    // one row per rate-limited action, kept only as long as its window needs.
+    // One row per action, not one per account: the counts are this small.
+    rateLimitEvents: defineTable({
+      // Which limit this belongs to, e.g. "export:<userId>" or "site:<origin>".
+      key: v.string(),
+      // When the action happened.
+      at: v.number(),
+    }).index("by_key", ["key"]),
+
     // one row per email address that asked for a password reset.
     // It exists only to hold the cooldown between two reset emails, and the
     // send that wrote it deletes it an hour later, so nothing is kept here.

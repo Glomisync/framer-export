@@ -4,6 +4,7 @@ import { zipSync } from "fflate";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
+import { safeFetch } from "./safeFetch";
 import { detectFramer } from "./siteRules";
 
 /**
@@ -76,19 +77,22 @@ function isAllowedAssetHost(url: URL, siteOrigin: string): boolean {
   return url.origin === siteOrigin || isFramerAssetHost(url);
 }
 
-/** Fetch with a timeout so a slow host cannot stall the whole export. */
+/**
+ * Fetch with a timeout so a slow host cannot stall the whole export.
+ *
+ * The entry page and the assets under a site origin all come from addresses a
+ * user supplied, so this goes through `safeFetch`: private and local addresses
+ * are refused, and so is a redirect pointing at one. Callers treat a throw as
+ * "could not fetch", which is why the refusal is raised rather than returned.
+ */
 async function fetchWithTimeout(url: string): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    return await fetch(url, {
-      redirect: "follow",
-      signal: controller.signal,
-      headers: { "user-agent": "FramerExportBot/1.0 (+site-exporter)" },
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+  const outcome = await safeFetch(
+    url,
+    FETCH_TIMEOUT_MS,
+    "FramerExportBot/1.0 (+site-exporter)",
+  );
+  if (!outcome.ok) throw new Error(outcome.reason);
+  return outcome.response;
 }
 
 /** Every asset-bearing reference found in an HTML document. */
@@ -394,15 +398,20 @@ export const buildExport = internalAction({
       // allowance.
       let entryStatus: number | null = null;
       let entryHtml: string | null = null;
+      let entryRefusal: string | null = null;
       try {
         const entry = await fetchWithTimeout(`${origin}/`);
         entryStatus = entry.status;
         if (entry.ok) entryHtml = await entry.text();
-      } catch {
-        // A timeout or a refused connection leaves both values null.
+      } catch (error) {
+        // A refusal — a private address, a port we do not fetch from — is a
+        // fact about the address and is worth repeating to whoever asked. A
+        // timeout or a refused connection is not, and keeps the generic text.
+        entryRefusal = error instanceof Error ? error.message : null;
       }
 
       if (entryHtml === null) {
+        if (entryStatus === null && entryRefusal) throw new Error(entryRefusal);
         throw new Error(
           entryStatus === null
             ? "We could not load that site to confirm it is published by Framer. Check that it is live, then try again."
