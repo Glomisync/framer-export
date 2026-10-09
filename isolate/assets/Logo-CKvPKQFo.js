@@ -1,1 +1,0 @@
-import{j as r}from"./framer-motion-hU4m-n_E.js";import{a as s}from"./index-DBcyz-Ve.js";function t({className:o}){return r.jsx("img",{src:"/logo.svg",alt:"","aria-hidden":"true",draggable:!1,className:s("block shrink-0 select-none",o)})}export{t as L};
