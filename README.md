@@ -94,11 +94,31 @@ You must follow these conventions when using authentication.
 
 ## Auth is already set up.
 
-All convex authentication functions are already set up. Auth is email + password only: no one-time codes, no confirmation emails, and no anonymous sign-in. There is no password reset, so a forgotten password cannot be recovered without an admin.
+All convex authentication functions are already set up. Auth is email + password only: no one-time codes at sign in, no confirmation emails, and no anonymous sign-in. A forgotten password is reset by an emailed code — see "Password reset" below.
 
 The provider list is defined in `src/convex/auth.ts`.
 
-Treat `src/convex/auth.config.ts` and `src/convex/auth.ts` as read-only: only change them when you are deliberately adding or removing an auth provider.
+Treat `src/convex/auth.config.ts` and `src/convex/auth.ts` as read-only: only change them when you are deliberately adding or removing an auth provider. Enabling password reset was exactly that: `auth.ts` now passes an email provider to the Password provider's `reset` option.
+
+## Password reset
+
+`/auth` → "Forgot your password?" asks for the email, emails a six-digit code, and takes the code back together with a new password. A successful reset replaces the password and ends every other session on the account.
+
+The sending side is `src/convex/passwordReset.ts`, which Convex Auth calls with the code it generated. It needs one thing from you:
+
+| Variable | Purpose |
+| --- | --- |
+| `RESEND_API_KEY` | A Resend API key, from <https://resend.com/api-keys>. `AUTH_RESEND_KEY` works as well |
+| `AUTH_EMAIL_FROM` | Optional. The sender, e.g. `Framer Copy <hello@yourdomain.com>`. Defaults to `Framer Copy <onboarding@resend.dev>` |
+
+Resend only delivers from an address on a domain you have verified, and its `onboarding@resend.dev` testing address only ever delivers to the address that owns the Resend account. So set `AUTH_EMAIL_FROM` after verifying a domain, or reset mail will be refused with Resend's own explanation (which the page shows).
+
+Until `RESEND_API_KEY` is set, asking for a reset fails with a message saying so — it does not pretend to have sent anything.
+
+Two things worth knowing about the implementation:
+
+- **Only existing accounts can be reset.** Convex Auth refuses the request with `InvalidAccountId` for an unregistered address; the page turns that into an invitation to create an account. That confirms whether an address is registered, the same way the sign-up form does when it says an account already exists. If that trade should go the other way, the fix is the one message in `describeSignInError` in `src/pages/Auth.tsx`.
+- **One code per address per minute.** The request step is reachable by anyone, so `passwordResetRequests` holds a cooldown: a second request inside the minute is refused with the wait, and the row a send writes is deleted an hour later, so nothing is kept. The rules are pure functions, so they can be checked without a deployment.
 
 ## Using Convex Auth on the backend
 

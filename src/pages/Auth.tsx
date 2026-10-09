@@ -9,9 +9,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { SquareLoader } from "@/components/ui/square-loader";
 import { useAuth } from "@/hooks/use-auth";
-import { ArrowRight, Lock, Mail } from "lucide-react";
+import { ArrowRight, Lock, Mail, RefreshCw } from "lucide-react";
 import { type FormEvent, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -19,11 +20,18 @@ interface AuthProps {
   redirectAfterAuth?: string;
 }
 
-/** Signing up and signing in are the same form; only the `flow` differs. */
-type Mode = "signUp" | "signIn";
+/**
+ * Signing up and signing in share a form; the reset flows are their own two
+ * steps, because a reset is: ask for a code, then hand back the code and the new
+ * password.
+ */
+type Mode = "signUp" | "signIn" | "resetRequest" | "resetVerify";
 
 /** Matches the default requirement enforced by the Password provider. */
 const MIN_PASSWORD_LENGTH = 8;
+
+/** How many digits the reset code has, matching the provider that sends it. */
+const RESET_CODE_LENGTH = 6;
 
 function resolveRedirectAfterAuth(
   returnTo: string | null,
@@ -36,26 +44,50 @@ function resolveRedirectAfterAuth(
 }
 
 /**
- * The provider reports failures with terse messages. Translate the two we can
+ * The provider reports failures with terse messages. Translate the ones we can
  * explain, and otherwise show what the provider actually said so a real failure
  * is never hidden behind a friendlier-sounding one.
  */
 function describeSignInError(error: unknown, mode: Mode): string {
-  const message =
+  const raw =
     error instanceof Error && error.message
       ? error.message
       : String(error ?? "");
 
+  // A thrown Convex error arrives wrapped in a request id and "Uncaught
+  // Error:". The sentence after that is the part worth showing someone.
+  const message = raw.includes("Uncaught Error: ")
+    ? raw.split("Uncaught Error: ").pop()!.trim()
+    : raw;
+
   if (/invalid credentials/i.test(message)) {
-    return mode === "signIn"
-      ? "That email and password don't match an account. Check them, or create an account instead."
-      : "That email already has an account, and the password didn't match it. Sign in instead, or use a different email.";
+    return mode === "resetVerify"
+      ? "That code has expired. Ask for a new one and try again."
+      : mode === "signIn"
+        ? "That email and password don't match an account. Check them, or create an account instead."
+        : "That email already has an account, and the password didn't match it. Sign in instead, or use a different email.";
   }
   if (/already exists|unique/i.test(message)) {
     return "An account already exists for that email. Sign in instead.";
   }
   if (/invalid password/i.test(message)) {
     return `Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`;
+  }
+  if (/invalid ?account ?id/i.test(message)) {
+    // A reset code can only be sent for an email that already has an account.
+    //
+    // This does tell a visitor whether an address is registered, which the
+    // sign-up form already does when it says an account exists. Saying it
+    // plainly is the kinder trade: the alternative leaves someone with a
+    // forgotten password waiting for a code that was never sent. The line below
+    // is the one to change if that trade should go the other way.
+    return "No Framer Copy account uses that email. Create one instead — it takes a moment.";
+  }
+  if (/could not verify code/i.test(message)) {
+    return "That code isn't right, or it has expired. Ask for a new one.";
+  }
+  if (/different email address/i.test(message)) {
+    return "That code belongs to a different email address. Ask for a new code for this one.";
   }
 
   return message || "Something went wrong. Please try again.";
@@ -73,6 +105,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const [mode, setMode] = useState<Mode>("signUp");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,12 +117,52 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
 
   const normalizedEmail = email.trim().toLowerCase();
   const isSignUp = mode === "signUp";
+  const isResetRequest = mode === "resetRequest";
+  const isResetVerify = mode === "resetVerify";
+  const isReset = isResetRequest || isResetVerify;
 
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setError(null);
+    setCode("");
+    setPassword("");
+  };
+
+  const emailLooksValid = () =>
+    normalizedEmail.length > 0 && normalizedEmail.includes("@");
+
+  /** Sign in, sign up, or hand back a reset code — all through the provider. */
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
 
-    if (!normalizedEmail || !normalizedEmail.includes("@")) {
+    if (!emailLooksValid()) {
       setError("Enter a valid email address.");
+      return;
+    }
+
+    if (isResetRequest) {
+      setIsSubmitting(true);
+      setError(null);
+      try {
+        // This emails a code. The account is left untouched until the code
+        // comes back verified, so nothing changes if this email was wrong.
+        await signIn("password", {
+          email: normalizedEmail,
+          flow: "reset",
+        });
+        setPassword("");
+        setCode("");
+        setMode("resetVerify");
+      } catch (err) {
+        setError(describeSignInError(err, mode));
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    if (code.length !== RESET_CODE_LENGTH && isResetVerify) {
+      setError(`Enter the ${RESET_CODE_LENGTH}-digit code from the email.`);
       return;
     }
     if (password.length < MIN_PASSWORD_LENGTH) {
@@ -101,11 +174,22 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setError(null);
 
     try {
-      await signIn("password", {
-        email: normalizedEmail,
-        password,
-        flow: mode,
-      });
+      if (isResetVerify) {
+        // Verifying the code is also the sign-in: the provider sets the new
+        // password, signs this session in, and ends the others.
+        await signIn("password", {
+          email: normalizedEmail,
+          code,
+          newPassword: password,
+          flow: "reset-verification",
+        });
+      } else {
+        await signIn("password", {
+          email: normalizedEmail,
+          password,
+          flow: mode,
+        });
+      }
       navigate(redirect);
     } catch (err) {
       setError(describeSignInError(err, mode));
@@ -114,10 +198,29 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     }
   };
 
-  const switchMode = () => {
-    setMode(isSignUp ? "signIn" : "signUp");
-    setError(null);
-  };
+  const title = isSignUp
+    ? "Create your account"
+    : isResetRequest
+      ? "Reset your password"
+      : isResetVerify
+        ? "Check your email"
+        : "Sign in";
+
+  const description = isSignUp
+    ? "You must be at least 13 to use Framer Copy. By continuing, you agree to our Terms and Privacy Policy."
+    : isResetRequest
+      ? "Enter the email you signed up with and we'll send a six-digit code."
+      : isResetVerify
+        ? `We sent a code to ${normalizedEmail || "your email"}. It works for 15 minutes and only for that address.`
+        : "Welcome back. Pick up where your last export left off.";
+
+  const submitLabel = isSignUp
+    ? "Create account"
+    : isResetRequest
+      ? "Send reset code"
+      : isResetVerify
+        ? "Set new password"
+        : "Sign in";
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas font-sans text-canvas-foreground antialiased">
@@ -135,12 +238,10 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
               </button>
             </div>
             <CardTitle className="font-display text-[24px] font-medium tracking-[-0.02em]">
-              {isSignUp ? "Create your account" : "Sign in"}
+              {title}
             </CardTitle>
             <CardDescription className="text-canvas-muted">
-              {isSignUp
-                ? "You must be at least 13 to use Framer Copy. By continuing, you agree to our Terms and Privacy Policy."
-                : "Welcome back. Pick up where your last export left off."}
+              {description}
             </CardDescription>
           </CardHeader>
 
@@ -159,22 +260,65 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                 />
               </div>
 
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
-                <Input
-                  type="password"
-                  autoComplete={isSignUp ? "new-password" : "current-password"}
-                  placeholder={
-                    isSignUp
-                      ? `Password — at least ${MIN_PASSWORD_LENGTH} characters`
-                      : "Password"
-                  }
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  disabled={isSubmitting}
-                  className="h-12 rounded-full border-panel-border bg-canvas! pl-10 text-[15px] text-canvas-foreground! placeholder:text-canvas-faint!"
-                />
-              </div>
+              {isResetVerify && (
+                <div className="flex justify-center py-1">
+                  <InputOTP
+                    maxLength={RESET_CODE_LENGTH}
+                    value={code}
+                    onChange={(value) => setCode(value.replace(/\D/g, ""))}
+                    disabled={isSubmitting}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    containerClassName="gap-1.5"
+                  >
+                    <InputOTPGroup className="gap-1.5">
+                      {Array.from({ length: RESET_CODE_LENGTH }, (_, index) => (
+                        <InputOTPSlot
+                          key={index}
+                          index={index}
+                          className="size-11 rounded-[10px] border border-panel-border bg-canvas! font-display text-[19px] data-[active=true]:border-measure-soft data-[active=true]:ring-measure-soft/40"
+                        />
+                      ))}
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
+              )}
+
+              {!isResetRequest && (
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
+                  <Input
+                    type="password"
+                    autoComplete={
+                      isSignUp || isResetVerify ? "new-password" : "current-password"
+                    }
+                    placeholder={
+                      isResetVerify
+                        ? `New password — at least ${MIN_PASSWORD_LENGTH} characters`
+                        : isSignUp
+                          ? `Password — at least ${MIN_PASSWORD_LENGTH} characters`
+                          : "Password"
+                    }
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    disabled={isSubmitting}
+                    className="h-12 rounded-full border-panel-border bg-canvas! pl-10 text-[15px] text-canvas-foreground! placeholder:text-canvas-faint!"
+                  />
+                </div>
+              )}
+
+              {mode === "signIn" && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    className="cursor-pointer text-[13px] text-canvas-muted underline-offset-4 transition-colors hover:text-canvas-foreground hover:underline"
+                    onClick={() => switchMode("resetRequest")}
+                    disabled={isSubmitting}
+                  >
+                    Forgot your password?
+                  </button>
+                </div>
+              )}
 
               <Button
                 type="submit"
@@ -184,25 +328,52 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
               >
                 {isSubmitting ? (
                   <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
+                ) : isResetVerify ? (
+                  <RefreshCw className="mr-2 size-4" />
                 ) : (
                   <ArrowRight className="mr-2 size-4" />
                 )}
-                {isSignUp ? "Create account" : "Sign in"}
+                {submitLabel}
               </Button>
             </form>
 
             {error && <p className="text-[13px] text-destructive">{error}</p>}
 
-            <button
-              type="button"
-              className="w-full cursor-pointer text-center text-[13px] text-canvas-muted transition-colors hover:text-canvas-foreground"
-              onClick={switchMode}
-              disabled={isSubmitting}
-            >
-              {isSignUp
-                ? "Already have an account? Sign in"
-                : "New to Framer Copy? Create an account"}
-            </button>
+            {isReset && (
+              <div className="space-y-2 text-center">
+                {isResetVerify && (
+                  <button
+                    type="button"
+                    className="w-full cursor-pointer text-[13px] text-canvas-muted transition-colors hover:text-canvas-foreground"
+                    onClick={() => switchMode("resetRequest")}
+                    disabled={isSubmitting}
+                  >
+                    Didn't get it? Send a new code
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="w-full cursor-pointer text-center text-[13px] text-canvas-muted transition-colors hover:text-canvas-foreground"
+                  onClick={() => switchMode("signIn")}
+                  disabled={isSubmitting}
+                >
+                  Back to sign in
+                </button>
+              </div>
+            )}
+
+            {!isReset && (
+              <button
+                type="button"
+                className="w-full cursor-pointer text-center text-[13px] text-canvas-muted transition-colors hover:text-canvas-foreground"
+                onClick={() => switchMode(isSignUp ? "signIn" : "signUp")}
+                disabled={isSubmitting}
+              >
+                {isSignUp
+                  ? "Already have an account? Sign in"
+                  : "New to Framer Copy? Create an account"}
+              </button>
+            )}
           </CardContent>
 
           <CardFooter className="border-t border-panel-border bg-canvas/40 px-6 py-4 text-center text-[13px] text-canvas-faint">

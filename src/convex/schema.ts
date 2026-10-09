@@ -93,6 +93,15 @@ const schema = defineSchema(
       .index("by_user", ["userId"])
       .index("by_createdAt", ["createdAt"]),
 
+    // one row per email address that asked for a password reset.
+    // It exists only to hold the cooldown between two reset emails, and the
+    // send that wrote it deletes it an hour later, so nothing is kept here.
+    passwordResetRequests: defineTable({
+      email: v.string(),
+      // When a reset code was last sent to this address.
+      sentAt: v.number(),
+    }).index("by_email", ["email"]),
+
     // one row per (user, site origin) ownership verification.
     // A site is verified once and remembered, so later exports skip the check.
     siteVerifications: defineTable({
