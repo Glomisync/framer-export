@@ -53,6 +53,15 @@ export const EXPORT_STARTS_PER_SITE: RateRules = [
  */
 export const SITE_CHECKS: RateRules = [{ limit: 10, windowMs: HOUR }];
 
+/**
+ * How many builds one account may have running at once. Each build fetches a
+ * whole site, so this is the most expensive thing an account can ask for and
+ * the one worth queueing. Pro buys volume, not the right to run an unbounded
+ * number of scrapes.
+ */
+export const MAX_CONCURRENT_BUILDS_FREE = 1;
+export const MAX_CONCURRENT_BUILDS_PRO = 3;
+
 /** A window, described for the person reading the refusal ("10 minutes"). */
 export function describeWindow(windowMs: number): string {
   const minutes = Math.round(windowMs / MINUTE);
@@ -111,5 +120,39 @@ export function decideRateLimit(
     allowed: refusing === null,
     retryAfterMs: refusing === null ? 0 : retryAfterMs,
     rule: refusing,
+  };
+}
+
+/** What one rule has used and has left, for showing where someone stands. */
+export interface WindowUsage {
+  limit: number;
+  windowMs: number;
+  used: number;
+  remaining: number;
+  /** When the oldest action in the window ages out, or null when none is pending. */
+  resetsAt: number | null;
+}
+
+/**
+ * What one rule has used and has left, so a person can be told *before* they
+ * ask for something that would be refused.
+ *
+ * `resetsAt` is the moment the used count next drops — the oldest in-window
+ * action plus the window. When the rule is at its limit that is also the moment
+ * a slot frees, which is what makes "try again in 42 minutes" true rather than
+ * a guess. Null when nothing has been used, because there is nothing to reset.
+ */
+export function summarizeWindow(
+  events: readonly number[],
+  rule: RateRule,
+  now: number,
+): WindowUsage {
+  const inside = events.filter((at) => at > now - rule.windowMs);
+  return {
+    limit: rule.limit,
+    windowMs: rule.windowMs,
+    used: inside.length,
+    remaining: Math.max(rule.limit - inside.length, 0),
+    resetsAt: inside.length === 0 ? null : Math.min(...inside) + rule.windowMs,
   };
 }

@@ -10,6 +10,10 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { enforceRateLimits, exportStartRequests } from "./rateLimits";
+import {
+  MAX_CONCURRENT_BUILDS_FREE,
+  MAX_CONCURRENT_BUILDS_PRO,
+} from "./rateRules";
 import { normalizeSiteUrl, siteNameFrom, siteOrigin } from "./siteRules";
 import { grantsPro, shouldApplyEvent } from "./subscriptionRules";
 
@@ -28,16 +32,6 @@ import { grantsPro, shouldApplyEvent } from "./subscriptionRules";
 
 /** How many full-site archives a pro account may keep stored at once. */
 export const MAX_STORED_ARCHIVES = 10;
-
-/**
- * How many builds one account may have running at once.
- *
- * Each build fetches a whole site, so this is the most expensive thing an
- * account can ask for and the one worth queueing. Pro gets a few more at once;
- * it buys volume, not the right to run an unbounded number of scrapes.
- */
-const MAX_CONCURRENT_BUILDS_FREE = 1;
-const MAX_CONCURRENT_BUILDS_PRO = 3;
 
 /**
  * Free-plan allowance per calendar month, counted in exports. A full-site run

@@ -16,6 +16,16 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useAuth } from "@/hooks/use-auth";
 import { formatBytes, parseList } from "@/lib/export-format";
+import {
+  EXPORT_STARTS_FREE,
+  EXPORT_STARTS_PER_SITE,
+  EXPORT_STARTS_PRO,
+  MAX_CONCURRENT_BUILDS_FREE,
+  MAX_CONCURRENT_BUILDS_PRO,
+  SITE_CHECKS,
+  describeWindow,
+  summarizeWindow,
+} from "@/convex/rateRules";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { format, formatDistanceToNow } from "date-fns";
@@ -36,7 +46,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { SquareLoader } from "@/components/ui/square-loader";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 
@@ -158,6 +168,198 @@ function VerificationCode({ token }: { token: string }) {
   );
 }
 
+/** A rate window, in words: "today", "this hour", "in the last 10 minutes". */
+function windowPhrase(windowMs: number): string {
+  const HOUR = 60 * 60 * 1000;
+  const DAY = 24 * HOUR;
+  if (windowMs >= DAY && windowMs < 2 * DAY) return "today";
+  if (windowMs >= HOUR && windowMs < HOUR * 1.5) return "this hour";
+  return `in the last ${describeWindow(windowMs)}`;
+}
+
+/** "Resets in 42 minutes" for a moment still inside the current window. */
+function resetLabel(at: number): string {
+  return `Resets in ${formatDistanceToNow(at, { addSuffix: false })}`;
+}
+
+/** "my-studio.framer.website", so a site row is named the way it was pasted. */
+function hostLabel(origin: string): string {
+  try {
+    return new URL(origin).hostname.replace(/^www\./, "");
+  } catch {
+    return origin;
+  }
+}
+
+/** One allowance line: what is left, and when the number next moves. */
+interface AllowanceRow {
+  key: string;
+  label: string;
+  value: string;
+  /** When the count next changes ("Resets March 1", "Resets in 42 minutes"). */
+  reset?: string;
+  /** Nothing is left of this allowance. */
+  empty?: boolean;
+  /** The value is not a count, because the plan is not capped here. */
+  unlimited?: boolean;
+}
+
+/**
+ * Every limit the server enforces, shown before it is enforced.
+ *
+ * The events come from Convex, but the arithmetic runs here against a clock
+ * that ticks once a minute: time passing changes no rows, so a summary
+ * computed on the server would sit frozen and keep saying "resets in 42
+ * minutes" all afternoon. Nothing here decides anything — the server still
+ * refuses at the moment of the request; this only says it is coming.
+ */
+export function AllowancePanel({
+  plan,
+  limits,
+  building,
+}: {
+  plan: FunctionReturnType<typeof api.exports.myPlan>;
+  limits: NonNullable<FunctionReturnType<typeof api.rateLimits.myLimits>>;
+  building: number;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const pro = plan.plan === "pro";
+  const monthly = plan.monthly;
+  const resetsOn = format(new Date(monthly.resetsAt), "MMMM d");
+
+  const rows: AllowanceRow[] = [];
+
+  if (pro) {
+    rows.push({
+      key: "month",
+      label: "Monthly exports",
+      value: "Unlimited",
+      unlimited: true,
+    });
+  } else {
+    const left = Math.max(monthly.limit - monthly.used, 0);
+    const fullLeft = Math.max(monthly.fullSiteLimit - monthly.fullSiteUsed, 0);
+    rows.push({
+      key: "month",
+      label: "Exports this month",
+      value: `${left} of ${monthly.limit} left`,
+      reset: `Resets ${resetsOn}`,
+      empty: left === 0,
+    });
+    rows.push({
+      key: "full-site",
+      label: "Full-site runs",
+      value: `${fullLeft} of ${monthly.fullSiteLimit} left`,
+      reset: `Resets ${resetsOn}`,
+      empty: fullLeft === 0,
+    });
+  }
+
+  for (const rule of SITE_CHECKS) {
+    const usage = summarizeWindow(limits.siteChecks, rule, now);
+    rows.push({
+      key: `site-checks:${rule.windowMs}`,
+      label: "Site checks",
+      value: `${usage.remaining} of ${usage.limit} left ${windowPhrase(rule.windowMs)}`,
+      reset: usage.resetsAt === null ? undefined : resetLabel(usage.resetsAt),
+      empty: usage.remaining === 0,
+    });
+  }
+
+  const startRules = pro ? EXPORT_STARTS_PRO : EXPORT_STARTS_FREE;
+  for (const rule of startRules) {
+    const usage = summarizeWindow(limits.exportStarts, rule, now);
+    rows.push({
+      key: `export-starts:${rule.windowMs}`,
+      label: "Export starts",
+      value: `${usage.remaining} of ${usage.limit} left ${windowPhrase(rule.windowMs)}`,
+      reset: usage.resetsAt === null ? undefined : resetLabel(usage.resetsAt),
+      empty: usage.remaining === 0,
+    });
+  }
+
+  // A site's own counter only gets a row once something has been spent on it,
+  // so a fresh account is not buried under one row per verified site saying
+  // that nothing has happened.
+  if (!pro) {
+    for (const site of limits.sites) {
+      for (const rule of EXPORT_STARTS_PER_SITE) {
+        const usage = summarizeWindow(site.events, rule, now);
+        if (usage.used === 0) continue;
+        rows.push({
+          key: `site:${site.origin}`,
+          label: `Exports of ${hostLabel(site.origin)}`,
+          value: `${usage.remaining} of ${usage.limit} left ${windowPhrase(rule.windowMs)}`,
+          reset: usage.resetsAt === null ? undefined : resetLabel(usage.resetsAt),
+          empty: usage.remaining === 0,
+        });
+      }
+    }
+  }
+
+  if (building > 0) {
+    rows.push({
+      key: "builds",
+      label: "Build slots",
+      value: `${building} of ${
+        pro ? MAX_CONCURRENT_BUILDS_PRO : MAX_CONCURRENT_BUILDS_FREE
+      } in use`,
+    });
+  }
+
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, delay: 0.06 }}
+      aria-label="Your allowance"
+      className="mt-6 rounded-[20px] border border-panel-border bg-panel p-4 sm:p-5"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="font-display text-[17px] font-medium">
+          Your allowance
+        </h2>
+        <p className="text-[13px] text-canvas-faint">
+          {pro
+            ? "Pro \u00b7 no monthly limits"
+            : `Monthly allowances reset ${resetsOn}`}
+        </p>
+      </div>
+      <div className="mt-1 divide-y divide-panel-border">
+        {rows.map((row) => (
+          <div
+            key={row.key}
+            className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5"
+          >
+            <p className="min-w-0 text-[14px] text-canvas-muted">{row.label}</p>
+            <div className="flex items-baseline gap-3">
+              <p
+                className={`text-[14px] font-medium ${
+                  row.empty
+                    ? "text-info-red"
+                    : row.unlimited
+                      ? "text-frame"
+                      : "text-canvas-foreground"
+                }`}
+              >
+                {row.value}
+              </p>
+              {row.reset && (
+                <p className="text-[13px] text-canvas-faint">{row.reset}</p>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </motion.section>
+  );
+}
+
 export default function Export() {
   const { user } = useAuth();
   const exports = useQuery(api.exports.listExports, {});
@@ -179,6 +381,18 @@ export default function Export() {
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
   const [working, setWorking] = useState(false);
   const [mode, setMode] = useState<ExportMode>("full");
+
+  /**
+   * Which per-site counters to include: every verified site plus whatever was
+   * just checked, so the row that is about to matter is already on screen.
+   */
+  const origins = useMemo(() => {
+    const set = new Set<string>();
+    for (const site of verified ?? []) set.add(site.origin);
+    if (result && "origin" in result) set.add(result.origin);
+    return [...set];
+  }, [verified, result]);
+  const limits = useQuery(api.rateLimits.myLimits, { origins });
 
   const busy = inspecting || verifying || exporting;
 
@@ -223,12 +437,14 @@ export default function Export() {
     let pages = 0;
     let assets = 0;
     let bytes = 0;
+    let building = 0;
     for (const row of rows) {
       pages += parseList(row.pages).length;
       assets += parseList(row.assets).length;
       bytes += row.totalBytes;
+      if (row.status === "queued" || row.status === "building") building += 1;
     }
-    return { exports: rows.length, pages, assets, bytes };
+    return { exports: rows.length, pages, assets, bytes, building };
   }, [exports]);
 
   const statValue = (value: string) => (exports === undefined ? "—" : value);
@@ -445,6 +661,14 @@ export default function Export() {
           </Button>
         </div>
       </motion.form>
+
+      {plan && limits && (
+        <AllowancePanel
+          plan={plan}
+          limits={limits}
+          building={stats.building}
+        />
+      )}
 
       {result && (
         <motion.div

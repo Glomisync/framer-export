@@ -1,5 +1,10 @@
 import { v } from "convex/values";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { getAuthUserId } from "@convex-dev/auth/server";
+import {
+  internalMutation,
+  query,
+  type MutationCtx,
+} from "./_generated/server";
 import {
   EXPORT_STARTS_FREE,
   EXPORT_STARTS_PER_SITE,
@@ -128,5 +133,55 @@ export const consumeSiteCheck = internalMutation({
           )}, and every check reads the site. Try again in ${describeWait(wait)}.`,
       },
     ]);
+  },
+});
+
+/** How many site origins one allowance lookup may cover. */
+const MAX_ORIGINS = 20;
+
+/**
+ * What this account has used of each limit, as the raw events behind it.
+ *
+ * The rules and the arithmetic live in `rateRules.ts` and run on the client,
+ * which is what keeps a "resets in 42 minutes" countdown honest as the page
+ * sits open: time passing changes no rows, so a summary computed here would
+ * stay frozen until something wrote to the table. Nothing that decides an
+ * action ever reads this query — every decision is still made server-side at
+ * the moment of the request, from `enforceRateLimits`.
+ */
+export const myLimits = query({
+  args: { origins: v.optional(v.array(v.string())) },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return null;
+
+    const account = await ctx.db.get(userId);
+    const isPro = account?.plan === "pro";
+
+    const eventsFor = async (key: string): Promise<number[]> => {
+      const rows = await ctx.db
+        .query("rateLimitEvents")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .collect();
+      return rows.map((row) => row.at);
+    };
+
+    const exportStarts = await eventsFor(`export:${userId}`);
+    const siteChecks = await eventsFor(`site-check:${userId}`);
+
+    // Per-site counters are keyed by origin across every account, and Pro is
+    // never capped per site — so only free accounts read them. Each origin a
+    // client asks for is one indexed point lookup.
+    const sites: { origin: string; events: number[] }[] = [];
+    if (!isPro) {
+      const origins = (args.origins ?? []).filter(
+        (origin) => origin.length > 0 && origin.length <= 300,
+      );
+      for (const origin of origins.slice(0, MAX_ORIGINS)) {
+        sites.push({ origin, events: await eventsFor(`site:${origin}`) });
+      }
+    }
+
+    return { exportStarts, siteChecks, sites };
   },
 });
