@@ -9,6 +9,7 @@ import {
   signedContent,
   verifyWebhookSignature,
 } from "./polarSignature";
+import { reconcilePlan, type PolarSubscription } from "./subscriptionRules";
 
 /**
  * Polar billing for the Pro plan.
@@ -97,6 +98,40 @@ async function describeFailure(response: Response): Promise<string> {
   return `Polar returned ${response.status}${suffix}`;
 }
 
+/**
+ * The account a subscription belongs to, from whichever field carries it.
+ *
+ * Shared by the webhook and by the reconcile read, so both paths agree on who a
+ * subscription names. Checkout sets both `external_customer_id` and metadata,
+ * and either is enough to identify the account.
+ */
+function resolveUserId(subscription: Record<string, any>): string | null {
+  const candidates = [
+    subscription.metadata?.userId,
+    subscription.metadata?.user_id,
+    subscription.metadata?.external_id,
+    subscription.customer?.external_id,
+    subscription.customer_external_id,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return null;
+}
+
+/** The customer id Polar keeps for a subscription, from either of its shapes. */
+function customerIdOf(subscription: Record<string, any>): string | undefined {
+  if (typeof subscription.customer_id === "string") {
+    return subscription.customer_id;
+  }
+  if (typeof subscription.customer?.id === "string") {
+    return subscription.customer.id;
+  }
+  return undefined;
+}
+
 // ---- Actions the dashboard calls -----------------------------------------
 
 /** Whether checkout and webhooks are wired up, for the setup hint on /billing. */
@@ -104,6 +139,9 @@ export const polarStatus = action({
   args: {},
   handler: async () => ({
     checkoutReady: checkoutConfigured(),
+    // Reconciling only needs the access token, not the product, so an account
+    // can still ask Polar what it holds while checkout is unconfigured.
+    syncReady: Boolean(process.env.POLAR_ACCESS_TOKEN),
     webhookReady: Boolean(process.env.POLAR_WEBHOOK_SECRET),
     server: process.env.POLAR_SERVER === "sandbox" ? "sandbox" : "production",
     // The address to paste into Polar under Settings → Webhooks. Served from
@@ -192,24 +230,180 @@ export const createBillingPortal = action({
   },
 });
 
-// ---- Webhook -------------------------------------------------------------
+// ---- Reconciling with Polar ----------------------------------------------
 
-/** The account a subscription belongs to, from whichever field carries it. */
-function resolveUserId(subscription: Record<string, any>): string | null {
-  const candidates = [
-    subscription.metadata?.userId,
-    subscription.metadata?.user_id,
-    subscription.metadata?.external_id,
-    subscription.customer?.external_id,
-    subscription.customer_external_id,
-  ];
-  for (const candidate of candidates) {
-    if (typeof candidate === "string" && candidate.trim()) {
-      return candidate.trim();
+/** A Polar list page holds at most this many rows. */
+const SUBSCRIPTION_PAGE_LIMIT = 100;
+/** Stop after this many pages rather than walking an unbounded list. */
+const MAX_SUBSCRIPTION_PAGES = 5;
+
+/**
+ * Every subscription Polar holds for one account.
+ *
+ * `complete` is false when the picture is not the whole one — a page failed to
+ * load, the page limit was reached, or a row came back that was not
+ * recognisably this account's, which would mean the request's filter was not
+ * applied. The plan rules will not revoke Pro on an incomplete answer, so an
+ * uncertain read can only ever repair an upgrade.
+ */
+async function readSubscriptions(
+  token: string,
+  userId: string,
+): Promise<{ subscriptions: PolarSubscription[]; complete: boolean }> {
+  const subscriptions: PolarSubscription[] = [];
+  let complete = true;
+  let page = 1;
+  let morePages = true;
+
+  while (morePages) {
+    if (page > MAX_SUBSCRIPTION_PAGES) {
+      complete = false;
+      break;
     }
+
+    const url = new URL(`${apiBase()}/subscriptions/`);
+    url.searchParams.set("external_customer_id", userId);
+    url.searchParams.set("limit", String(SUBSCRIPTION_PAGE_LIMIT));
+    url.searchParams.set("page", String(page));
+
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!response.ok) {
+      // Nothing is known if the first page failed. A later page failing leaves
+      // a partial list, which is still useful but cannot take Pro away.
+      if (page === 1) throw new Error(await describeFailure(response));
+      complete = false;
+      break;
+    }
+
+    const body = (await response.json()) as {
+      items?: unknown;
+      pagination?: { max_page?: unknown };
+    };
+    const items = Array.isArray(body.items) ? body.items : [];
+
+    for (const raw of items) {
+      const item = (raw ?? {}) as Record<string, any>;
+
+      // Never trust the filter on its own: only rows that name this account are
+      // used, and a row that names nobody makes the whole list untrustworthy.
+      if (resolveUserId(item) !== userId) {
+        complete = false;
+        continue;
+      }
+
+      const subscriptionId = typeof item.id === "string" ? item.id : "";
+      if (!subscriptionId) continue;
+
+      const periodEnd =
+        typeof item.current_period_end === "string"
+          ? Date.parse(item.current_period_end)
+          : NaN;
+      const startedAt = Date.parse(item.started_at ?? item.created_at ?? "");
+
+      subscriptions.push({
+        subscriptionId,
+        status: typeof item.status === "string" ? item.status : "unknown",
+        startedAt: Number.isFinite(startedAt) ? startedAt : 0,
+        customerId: customerIdOf(item),
+        currentPeriodEnd: Number.isFinite(periodEnd) ? periodEnd : undefined,
+      });
+    }
+
+    const maxPage =
+      typeof body.pagination?.max_page === "number" ? body.pagination.max_page : 1;
+    morePages = items.length > 0 && page < maxPage;
+    page += 1;
   }
-  return null;
+
+  return { subscriptions, complete };
 }
+
+/**
+ * Check this account against Polar directly and repair the plan if needed.
+ *
+ * Webhooks are the normal path, but a delivery can be missed — the secret added
+ * after the first sale, the endpoint down for a few minutes, a retry window that
+ * ran out. This is the way back: it asks Polar what it actually holds for the
+ * signed-in account and writes the answer.
+ *
+ * It reads only. The write still goes through an internal mutation, it can only
+ * ever touch the caller's own account, and an answer that is less than the whole
+ * picture can only grant Pro — never take it away.
+ */
+export const reconcileProPlan = action({
+  args: {},
+  handler: async (
+    ctx,
+  ): Promise<{ plan: "free" | "pro"; changed: boolean; summary: string }> => {
+    const authId = await getAuthUserId(ctx);
+    if (authId === null) {
+      throw new Error("You must be signed in to check your subscription.");
+    }
+    const token = requireEnv("POLAR_ACCESS_TOKEN");
+    const userId = String(authId);
+
+    const account = await ctx.runQuery(internal.exports.billingAccount, {
+      userId,
+    });
+    if (!account) throw new Error("Your account could not be found.");
+
+    const { subscriptions, complete } = await readSubscriptions(token, userId);
+    const decision = reconcilePlan({
+      subscriptions,
+      storedSubscriptionId: account.subscriptionId ?? undefined,
+      complete,
+    });
+
+    if (decision.action === "keep") {
+      return {
+        plan: account.plan,
+        changed: false,
+        summary: `Nothing changed — ${decision.reason}.`,
+      };
+    }
+
+    const subscription =
+      decision.action === "apply" ? decision.subscription : undefined;
+    const result = await ctx.runMutation(internal.exports.reconcilePolarPlan, {
+      userId,
+      subscriptionId: subscription?.subscriptionId,
+      status: subscription?.status,
+      customerId: subscription?.customerId,
+      currentPeriodEnd: subscription?.currentPeriodEnd,
+      grantsPro: decision.action === "apply" && decision.grantsPro,
+      expectedStoredSubscriptionId: account.subscriptionId,
+    });
+
+    console.log(
+      `Polar reconcile for ${userId} -> ${decision.action} (${result.reason})`,
+    );
+
+    if (!result.changed) {
+      return {
+        plan: result.plan,
+        changed: false,
+        summary: `Nothing changed — ${result.reason}.`,
+      };
+    }
+
+    const status = subscription?.status ?? "";
+    return {
+      plan: result.plan,
+      changed: true,
+      summary:
+        result.plan === "pro"
+          ? `Polar confirms the subscription is ${status} — you're on Pro.`
+          : decision.action === "clear"
+            ? "Polar has no subscription for this account, so it's on Free."
+            : `Polar reports the subscription as ${status}, so the account is on Free.`,
+    };
+  },
+});
+
+// ---- Webhook -------------------------------------------------------------
 
 type WebhookResult = {
   /** What the HTTP route should answer with. */
@@ -289,12 +483,7 @@ export const handlePolarWebhook = internalAction({
       };
     }
 
-    const customerId =
-      typeof subscription.customer_id === "string"
-        ? subscription.customer_id
-        : typeof subscription.customer?.id === "string"
-          ? subscription.customer.id
-          : undefined;
+    const customerId = customerIdOf(subscription);
 
     const periodEnd =
       typeof subscription.current_period_end === "string"

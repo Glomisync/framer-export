@@ -62,12 +62,30 @@ then `exports.applyPolarSubscription` writes `plan` on the user row.
 Nothing the browser can call writes `plan`. `exports.setUserPlan` stays as an
 operator override to be run from the Convex dashboard.
 
-Two pieces are deliberately separated from Convex so they can be tested
+## When a webhook never arrives
+
+A delivery can be missed — the secret added after the first sale, the endpoint
+down for a few minutes, a retry window that ran out. "Re-check with Polar" on
+`/billing` (and "Check payment status" on the banner Polar returns to) covers
+that: `polar.reconcileProPlan` reads the signed-in account's subscriptions
+straight from Polar's API and `exports.reconcilePolarPlan` writes the answer.
+
+The rules are asymmetric on purpose. A read that grants Pro is applied even if
+it is incomplete, because the worst case is an account waiting a moment longer.
+A read that would *take Pro away* needs the whole list, the row must name this
+account, and the account must not have changed since the read started — so a
+half-read page or a webhook landing mid-read can never revoke a paying
+customer. If Polar has no subscription for the account at all, the linkage is
+cleared rather than given an invented status.
+
+Three pieces are deliberately separated from Convex so they can be tested
 directly: `src/convex/polarSignature.ts` (signature verification, which accepts
 both of Polar's signing schemes — Standard Webhooks for secrets created on or
-after 2026-09-08, and the older raw-string key before that) and
-`src/convex/subscriptionRules.ts` (which statuses grant Pro, and why a late event
-from a replaced subscription must not revoke a newer one).
+after 2026-09-08, and the older raw-string key before that),
+`src/convex/subscriptionRules.ts` (`shouldApplyEvent`: which statuses grant Pro,
+and why a late event from a replaced subscription must not revoke a newer one),
+and its `reconcilePlan`: which subscription wins when re-reading Polar, and when
+a revoke is safe at all.
 
 
 # Using Authentication (Important!)

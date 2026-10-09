@@ -358,7 +358,91 @@ export const applyPolarSubscription = internalMutation({
 });
 
 /**
- * The email and plan for an account, for the billing action to read.
+ * Write the plan a fresh read of Polar returned for an account.
+ *
+ * Unlike `applyPolarSubscription`, nothing here is signed: this is the result of
+ * asking Polar directly, which is what repairs a webhook that never arrived. It
+ * therefore refuses to write when the account changed since the caller read it
+ * — that means a webhook landed mid-read, and a webhook saw the payment when
+ * this read did not.
+ *
+ * `subscriptionId` is absent when Polar has no subscription for the account at
+ * all, which clears the linkage rather than inventing a status for it.
+ */
+export const reconcilePolarPlan = internalMutation({
+  args: {
+    userId: v.string(),
+    subscriptionId: v.optional(v.string()),
+    status: v.optional(v.string()),
+    customerId: v.optional(v.string()),
+    currentPeriodEnd: v.optional(v.number()),
+    grantsPro: v.boolean(),
+    // The subscription the caller saw stored before it asked Polar.
+    expectedStoredSubscriptionId: v.union(v.string(), v.null()),
+  },
+  handler: async (ctx, args) => {
+    const accountId = ctx.db.normalizeId("users", args.userId);
+    const account = accountId ? await ctx.db.get(accountId) : null;
+    const storedPlan = account?.plan === "pro" ? ("pro" as const) : ("free" as const);
+    if (!accountId || !account) {
+      return {
+        changed: false,
+        plan: storedPlan,
+        status: null as string | null,
+        reason: "no such account",
+      };
+    }
+
+    if ((account.polarSubscriptionId ?? null) !== args.expectedStoredSubscriptionId) {
+      return {
+        changed: false,
+        plan: storedPlan,
+        status: account.subscriptionStatus ?? null,
+        reason: "the subscription changed while Polar was being read, so try again",
+      };
+    }
+
+    const plan = args.grantsPro ? ("pro" as const) : ("free" as const);
+    const changed =
+      storedPlan !== plan ||
+      (account.polarSubscriptionId ?? null) !== (args.subscriptionId ?? null) ||
+      (account.subscriptionStatus ?? null) !== (args.status ?? null) ||
+      (account.subscriptionCurrentPeriodEnd ?? null) !==
+        (args.currentPeriodEnd ?? null);
+
+    if (!changed) {
+      return {
+        changed: false,
+        plan,
+        status: args.status ?? null,
+        reason: "it already matches Polar",
+      };
+    }
+
+    await ctx.db.patch(accountId, {
+      plan,
+      polarSubscriptionId: args.subscriptionId,
+      subscriptionStatus: args.status,
+      ...(args.customerId ? { polarCustomerId: args.customerId } : {}),
+      // A period end is only kept while there is a subscription for it to
+      // describe. When Polar has none, the stale one goes with it — otherwise
+      // the row says "paid until March" while the account is free.
+      ...(args.subscriptionId === undefined
+        ? { subscriptionCurrentPeriodEnd: undefined }
+        : args.currentPeriodEnd !== undefined
+          ? { subscriptionCurrentPeriodEnd: args.currentPeriodEnd }
+          : {}),
+    });
+
+    if (plan === "free") await reclaimStoredArchives(ctx, args.userId);
+
+    return { changed: true, plan, status: args.status ?? null, reason: plan };
+  },
+});
+
+/**
+ * The email, plan, and stored subscription for an account, for the billing
+ * actions to read.
  *
  * Internal, and takes the user id as an argument rather than reading the
  * session, so the caller decides which account is being billed.
@@ -373,6 +457,8 @@ export const billingAccount = internalQuery({
     return {
       email: account.email ?? null,
       plan: account.plan === "pro" ? ("pro" as const) : ("free" as const),
+      // Null when the account has never completed a checkout.
+      subscriptionId: account.polarSubscriptionId ?? null,
     };
   },
 });

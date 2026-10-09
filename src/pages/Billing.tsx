@@ -12,13 +12,22 @@ import {
 import { SquareLoader } from "@/components/ui/square-loader";
 import { useAuth } from "@/hooks/use-auth";
 import { useAction, useQuery } from "convex/react";
-import { AlertTriangle, ArrowRight, Check, Sparkles, Zap } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  RefreshCw,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 /** What the deployment reports about its Polar configuration. */
 interface PolarSetup {
   checkoutReady: boolean;
+  /** The access token is set, so the plan can be read straight from Polar. */
+  syncReady: boolean;
   webhookReady: boolean;
   server: string;
   webhookUrl: string;
@@ -58,11 +67,14 @@ export default function Billing() {
   const plan = useQuery(api.exports.myPlan);
   const createCheckout = useAction(api.polar.createProCheckout);
   const openPortal = useAction(api.polar.createBillingPortal);
+  const syncPlan = useAction(api.polar.reconcileProPlan);
   const readSetup = useAction(api.polar.polarStatus);
 
   const [setup, setSetup] = useState<PolarSetup | null>(null);
-  const [busy, setBusy] = useState<"checkout" | "portal" | null>(null);
+  const [busy, setBusy] = useState<"checkout" | "portal" | "sync" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // What Polar said the last time it was asked directly.
+  const [notice, setNotice] = useState<string | null>(null);
 
   const returned = searchParams.get("checkout") as CheckoutReturn | null;
 
@@ -83,6 +95,7 @@ export default function Billing() {
 
   const isPro = plan?.plan === "pro";
   const checkoutReady = setup?.checkoutReady === true;
+  const syncReady = setup?.syncReady === true;
   const webhookReady = setup?.webhookReady === true;
 
   /** Somewhere to come back to once Polar is done with the buyer. */
@@ -101,6 +114,29 @@ export default function Billing() {
           ? err.message
           : "Could not reach Polar just now. Please try again.",
       );
+      setBusy(null);
+    }
+  };
+
+  /**
+   * Ask Polar what it holds for this account, rather than waiting for a webhook
+   * that may never arrive. A missed delivery is how a paid account is left
+   * looking like a free one, and this is the only way back without an operator.
+   */
+  const checkFromPolar = async () => {
+    setBusy("sync");
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await syncPlan();
+      setNotice(result.summary);
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not reach Polar just now. Please try again.",
+      );
+    } finally {
       setBusy(null);
     }
   };
@@ -160,8 +196,23 @@ export default function Billing() {
             <p className="mt-2 text-[15px] leading-[1.5] text-canvas-muted">
               {isPro
                 ? "Your archives are now kept on Framer Copy, and the monthly export limit is gone."
-                : "Polar is still confirming the payment. This page updates on its own the moment it goes through — you can also refresh in a few seconds."}
+                : "This page updates on its own the moment the payment is confirmed. If it sits here for more than a minute, ask Polar directly."}
             </p>
+            {!isPro && syncReady && (
+              <Button
+                onClick={checkFromPolar}
+                disabled={busy !== null}
+                variant="secondary"
+                className="mt-5 h-auto cursor-pointer rounded-full bg-pill! px-4 py-1.5 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
+              >
+                {busy === "sync" ? (
+                  <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
+                ) : (
+                  <RefreshCw className="mr-2 size-4" />
+                )}
+                Check payment status
+              </Button>
+            )}
           </div>
         )}
         {returned === "cancelled" && (
@@ -180,6 +231,14 @@ export default function Billing() {
           <div className="mx-auto mt-12 flex max-w-3xl items-start gap-3 rounded-[10px] border border-destructive/30 bg-destructive/5 p-5">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
             <p className="text-[14px] leading-[1.5] text-destructive">{error}</p>
+          </div>
+        )}
+
+        {/* What Polar answered the last time it was asked. */}
+        {notice && (
+          <div className="mx-auto mt-6 flex max-w-3xl items-start gap-3 rounded-[10px] border border-panel-border bg-panel p-5">
+            <RefreshCw className="mt-0.5 size-4 shrink-0 text-measure-soft" />
+            <p className="text-[14px] leading-[1.5]">{notice}</p>
           </div>
         )}
 
@@ -434,6 +493,30 @@ export default function Billing() {
                 </dd>
               </div>
             </dl>
+
+            {/* A payment that never showed up is usually a webhook that never
+                arrived, so offer the direct read without hiding it in support. */}
+            {syncReady && (
+              <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-panel-border pt-5">
+                <Button
+                  onClick={checkFromPolar}
+                  disabled={busy !== null}
+                  variant="secondary"
+                  className="h-auto cursor-pointer rounded-full bg-pill! px-4 py-1.5 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
+                >
+                  {busy === "sync" ? (
+                    <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
+                  ) : (
+                    <RefreshCw className="mr-2 size-4" />
+                  )}
+                  Re-check with Polar
+                </Button>
+                <p className="text-[13px] leading-[1.5] text-canvas-muted">
+                  Reads your subscription straight from Polar. Use it if a
+                  payment hasn't appeared here.
+                </p>
+              </div>
+            )}
           </section>
         )}
 
