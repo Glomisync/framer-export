@@ -92,7 +92,10 @@ async function describeFailure(response: Response): Promise<string> {
     return "Polar rejected the access token. Check POLAR_ACCESS_TOKEN on this deployment.";
   }
   if (response.status === 404) {
-    return "Polar could not find that product. Check POLAR_PRO_PRODUCT_ID, and that the token belongs to the same organization.";
+    // Two shapes of 404 arrive here: a checkout naming a product this token
+    // cannot see, and a subscription id that no longer exists (which is how a
+    // cancelled-then-deleted subscription comes back at account deletion).
+    return "Polar could not find that record. Check POLAR_PRO_PRODUCT_ID for a checkout, or that the subscription still exists, and that the token belongs to the same organization.";
   }
   const suffix = detail ? ` — ${detail}` : "";
   return `Polar returned ${response.status}${suffix}`;
@@ -227,6 +230,58 @@ export const createBillingPortal = action({
       throw new Error("Polar did not return a portal URL.");
     }
     return { url: session.customer_portal_url };
+  },
+});
+
+/**
+ * Stop a subscription from renewing, at the end of the period already paid for.
+ *
+ * Called only while an account is being deleted (`./account.ts`), which is why
+ * it is internal: there is no screen that cancels a subscription directly, and
+ * subscribers use Polar's portal for that.
+ *
+ * Cancelling rather than revoking is deliberate. "Cancel at period end" keeps
+ * what the customer paid for and stops the next charge, and it is reversible on
+ * Polar's side; revoking would end access immediately with no refund. Either
+ * way the account itself is about to disappear, so nothing is being taken away
+ * from a living account.
+ *
+ * Throws when Polar refuses, which is what keeps a deletion from going ahead
+ * while a card is still on the hook for a renewal.
+ */
+export const cancelSubscriptionAtPeriodEnd = internalAction({
+  args: { subscriptionId: v.string() },
+  handler: async (_ctx, args): Promise<{ endsAt: number | null }> => {
+    const token = requireEnv("POLAR_ACCESS_TOKEN");
+
+    const response = await fetch(
+      `${apiBase()}/subscriptions/${encodeURIComponent(args.subscriptionId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ cancel_at_period_end: true }),
+      },
+    );
+
+    if (!response.ok) throw new Error(await describeFailure(response));
+
+    const subscription = (await response.json()) as {
+      ends_at?: unknown;
+      current_period_end?: unknown;
+    };
+    // Polar reports when the subscription actually ends; either field answers
+    // "how long does the paid time still run", which is all the caller needs.
+    const reported =
+      typeof subscription.ends_at === "string"
+        ? subscription.ends_at
+        : typeof subscription.current_period_end === "string"
+          ? subscription.current_period_end
+          : "";
+    const endsAt = Date.parse(reported);
+    return { endsAt: Number.isFinite(endsAt) ? endsAt : null };
   },
 });
 

@@ -9,7 +9,7 @@ const sections: LegalSection[] = [
       <p>
         This policy explains what personal information Framer Copy collects,
         why we collect it, and the choices you have. It applies to the Framer
-        Export website and service. We collect as little as the service needs to
+        Copy website and service. We collect as little as the service needs to
         work.
       </p>
     ),
@@ -131,9 +131,11 @@ const sections: LegalSection[] = [
           or object to our use of it, or receive a copy of it.
         </p>
         <p>
-          You can access and delete your own exports from your dashboard at any
-          time. For anything else, contact us and we will respond within a
-          reasonable period.
+          You can delete any export, and your whole account, from your
+          dashboard at any time. Deleting your account removes your exports,
+          the archives stored for them, and the sites you verified, and releases
+          your email address. For anything else, contact us and we will respond
+          within a reasonable period.
         </p>
       </>
     ),

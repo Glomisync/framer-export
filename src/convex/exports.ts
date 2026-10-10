@@ -261,6 +261,14 @@ export const finalizeExport = internalMutation({
     summary: v.string(),
   },
   handler: async (ctx, args) => {
+    // The account may have been deleted while this build was running. There is
+    // no row left to record the result on, so the finished upload is dropped
+    // rather than left in storage as an orphan nobody can reach.
+    if (!(await ctx.db.get(args.exportId))) {
+      if (args.storageId) await ctx.storage.delete(args.storageId);
+      return;
+    }
+
     await ctx.db.patch(args.exportId, {
       status: "ready",
       summary: args.summary,
@@ -283,6 +291,10 @@ export const failExport = internalMutation({
     error: v.string(),
   },
   handler: async (ctx, args) => {
+    // A deleted account has no row to fail: deleting the account mid-build is a
+    // legitimate end to the build, not an error worth recording anywhere.
+    if (!(await ctx.db.get(args.exportId))) return;
+
     await ctx.db.patch(args.exportId, {
       status: "failed",
       error: args.error,
@@ -484,6 +496,10 @@ export const billingAccount = internalQuery({
       plan: account.plan === "pro" ? ("pro" as const) : ("free" as const),
       // Null when the account has never completed a checkout.
       subscriptionId: account.polarSubscriptionId ?? null,
+      // Polar's status for that subscription, so a caller can tell one that
+      // will bill again from one that is finished. Deleting an account cancels
+      // the live ones and leaves the rest alone.
+      subscriptionStatus: account.subscriptionStatus ?? null,
     };
   },
 });

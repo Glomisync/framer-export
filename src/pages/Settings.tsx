@@ -1,19 +1,41 @@
 import { AppShell } from "@/components/AppShell";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { useAuth } from "@/hooks/use-auth";
-import { Mail, User } from "lucide-react";
-import { motion } from "framer-motion";
 import { SquareLoader } from "@/components/ui/square-loader";
+import { api } from "@/convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
+import { useAction } from "convex/react";
+import { Mail, Trash2, User } from "lucide-react";
+import { motion } from "framer-motion";
 import { useState } from "react";
+import { useNavigate } from "react-router";
+import { toast } from "sonner";
 
 export default function Settings() {
   const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  const deleteAccount = useAction(api.account.deleteAccount);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [saved, setSaved] = useState(false);
+  // The confirmation dialog, whether a deletion is running, and why the last
+  // attempt failed (money is the usual reason: a live subscription Polar would
+  // not stop).
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const handleSave = async () => {
     if (!name && !email) return;
@@ -24,6 +46,37 @@ export default function Settings() {
       window.setTimeout(() => setSaved(false), 2500);
     } finally {
       setSaving(false);
+    }
+  };
+
+  /**
+   * Delete the account, then leave the page.
+   *
+   * The destination is set before signing out: the account's sessions are gone
+   * by now, so sitting on a protected route would race the redirect to /auth
+   * against this navigation. `/` is public, so nobody is bounced anywhere.
+   */
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const receipt = await deleteAccount({});
+      setDeleting(false);
+      setConfirmDelete(false);
+      toast.success(
+        receipt.subscriptionCancelled
+          ? "Account deleted. Your subscription has been cancelled and will not renew."
+          : "Account deleted.",
+      );
+      navigate("/", { replace: true });
+      await signOut();
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Your account could not be deleted. Please try again — and if it keeps failing, email support@framercopy.com.",
+      );
+      setDeleting(false);
     }
   };
 
@@ -181,7 +234,93 @@ export default function Settings() {
             Sign out
           </Button>
         </div>
+
+        {/* Delete account */}
+        <div className="rounded-[20px] border border-info-red/30 bg-panel p-6">
+          <div className="flex items-center gap-2.5">
+            <Trash2 className="size-4 text-info-red" />
+            <h2 className="font-display text-[20px] font-medium">
+              Delete account
+            </h2>
+          </div>
+          <p className="mt-3 max-w-130 text-[15px] leading-[1.55] text-canvas-muted">
+            Deleting your account removes your exports, the archives stored for
+            them, and the sites you verified, and releases your email address.
+            Nothing is kept and it cannot be undone. If you are on Pro, the
+            subscription is cancelled at the same time so it stops renewing.
+          </p>
+
+          <Separator className="my-5" />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[13px] text-canvas-faint">
+              {user?.plan === "pro"
+                ? "Your Pro subscription is cancelled as part of this."
+                : "Your account and everything in it."}
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmDelete(true);
+              }}
+              className="h-11 cursor-pointer rounded-full bg-info-red/10 px-4 text-[15px] font-medium text-info-red! hover:bg-info-red/20!"
+            >
+              <Trash2 className="mr-2 size-4" />
+              Delete account
+            </Button>
+          </div>
+        </div>
       </motion.section>
+
+      <AlertDialog
+        open={confirmDelete}
+        onOpenChange={(open) => {
+          // Closing is only allowed when nothing is running, so a deletion in
+          // progress cannot be dismissed from under itself.
+          if (!open && !deleting) setConfirmDelete(false);
+        }}
+      >
+        <AlertDialogContent className="rounded-[20px] border-panel-border bg-panel text-canvas-foreground">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display text-[20px] font-medium tracking-[-0.02em]">
+              Delete your account?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-[15px] leading-[1.55] text-canvas-muted">
+              {user?.email ? `${user.email} and everything in it` : "Your account and everything in it"}{" "}
+              — every export, every stored archive, and every verified site — is
+              removed permanently. Your email address is released, so signing up
+              again starts from nothing. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {deleteError && (
+            <p className="rounded-[14px] border border-info-red/30 bg-info-red/10 p-3 text-[14px] leading-[1.5] text-info-red">
+              {deleteError}
+            </p>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={deleting}
+              className="cursor-pointer rounded-full border-panel-border bg-transparent text-canvas-foreground! hover:bg-pill!"
+            >
+              Keep my account
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleDeleteAccount();
+              }}
+              className="cursor-pointer rounded-full bg-info-red text-white hover:bg-info-red/90!"
+            >
+              {deleting ? "Deleting…" : "Delete account"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }
