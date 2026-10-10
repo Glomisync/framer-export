@@ -115,6 +115,15 @@ export const purgeAccount = internalMutation({
       await ctx.db.delete(doc._id);
     }
 
+    // The one-device-one-account binding: reclaiming it is what lets the
+    // device start (or sign into) another account afterwards, so it goes in
+    // this purge rather than surviving as a lock nobody can release. One
+    // binding is expected, but the index is cheap and a crash mid-rewrite
+    // could have left two.
+    await ctx.runMutation(internal.deviceGuard.unbindAccount, {
+      userId: args.userId,
+    });
+
     // Sites this account had proved it owned.
     const verifications = await ctx.db
       .query("siteVerifications")

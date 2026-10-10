@@ -8,11 +8,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { api } from "@/convex/_generated/api";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { SquareLoader } from "@/components/ui/square-loader";
 import { useAuth } from "@/hooks/use-auth";
-import { ArrowRight, Lock, Mail, RefreshCw } from "lucide-react";
+import { getDeviceIdentity } from "@/lib/deviceFingerprint";
+import { useMutation } from "convex/react";
+import { ArrowRight, Laptop, Lock, Mail, RefreshCw, ShieldAlert } from "lucide-react";
 import { type FormEvent, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -102,12 +105,21 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     redirectAfterAuth,
   );
 
+  const checkDevice = useMutation(api.deviceGuard.checkDevice);
+  const bindDevice = useMutation(api.deviceGuard.bindDevice);
+
   const [mode, setMode] = useState<Mode>("signUp");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * The device guard's verdict, set when a form's first submit is refused.
+   * Null means "no refusal seen yet", and the notice replaces the submit area
+   * until a different mode is picked so the refusal cannot be retried blindly.
+   */
+  const [deviceBlocked, setDeviceBlocked] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && isAuthenticated) {
@@ -126,6 +138,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setError(null);
     setCode("");
     setPassword("");
+    setDeviceBlocked(null);
   };
 
   const emailLooksValid = () =>
@@ -139,6 +152,45 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       setError("Enter a valid email address.");
       return;
     }
+
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+    setError(null);
+
+    // ---- Device guard: one account per device --------------------
+    //
+    // Before anything touches the auth provider the device identity goes to
+    // the server, which answers from stored bindings whether this browser is
+    // already holding its one account under a different email. A refusal
+    // stops the request here, so no shared/password code ever leaks whether
+    // an address exists — the refusal is about the device, not the account.
+    if (!isResetVerify) {
+      try {
+        const identity = await getDeviceIdentity();
+        if (identity) {
+          const verdict = await checkDevice({
+            fingerprintHash: identity.fingerprintHash,
+            deviceSecret: identity.secret,
+            email: normalizedEmail,
+          });
+          if (verdict.status === "device_taken") {
+            setDeviceBlocked(
+              verdict.boundEmail
+                ? "This device is already linked to another Framer Copy account. Sign in with that account, or email support to move the link."
+                : "This device is already linked to another Framer Copy account.",
+            );
+            setIsSubmitting(false);
+            return;
+          }
+        }
+        // No identity at all (fingerprinting blocked): the guard cannot see
+        // anything, and the auth flow proceeds as it did before this rule.
+      } catch {
+        // A guard failure is never a reason to lock someone out of auth.
+      }
+    }
+    setIsSubmitting(false);
 
     if (isResetRequest) {
       setIsSubmitting(true);
@@ -190,6 +242,18 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
           flow: mode,
         });
       }
+
+      // Auth succeeded: record (or refresh) this device's binding to the
+      // account. Best-effort — a failure here must not undo the sign-in the
+      // user just completed.
+      const identity = await getDeviceIdentity().catch(() => null);
+      if (identity) {
+        await bindDevice({
+          fingerprintHash: identity.fingerprintHash,
+          deviceSecret: identity.secret,
+        }).catch(() => undefined);
+      }
+
       navigate(redirect);
     } catch (err) {
       setError(describeSignInError(err, mode));
@@ -246,6 +310,38 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
           </CardHeader>
 
           <CardContent className="space-y-3">
+            {deviceBlocked ? (
+              <div className="space-y-4">
+                <div className="flex items-start gap-3 rounded-[14px] border border-info-red/30 bg-info-red/10 p-4">
+                  <ShieldAlert className="mt-0.5 size-5 shrink-0 text-info-red" />
+                  <div className="space-y-1">
+                    <p className="text-[14px] font-medium text-canvas-foreground">
+                      This device is already in use
+                    </p>
+                    <p className="text-[13px] leading-[1.55] text-canvas-muted">
+                      {deviceBlocked}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="h-11 w-full cursor-pointer rounded-full bg-pill! text-[14px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
+                    onClick={() => navigate("/")}
+                  >
+                    <Laptop className="mr-2 size-4" />
+                    Back to home
+                  </Button>
+                  <p className="text-center text-[12px] text-canvas-faint">
+                    One account per device keeps free exports fair. If this is
+                    your computer and someone else used it, contact us on the
+                    Contact page and we can move the link.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
             <form className="space-y-3" onSubmit={handleSubmit}>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
@@ -373,6 +469,8 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   ? "Already have an account? Sign in"
                   : "New to Framer Copy? Create an account"}
               </button>
+            )}
+              </>
             )}
           </CardContent>
 

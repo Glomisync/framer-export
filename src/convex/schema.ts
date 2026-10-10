@@ -111,6 +111,26 @@ const schema = defineSchema(
       sentAt: v.number(),
     }).index("by_email", ["email"]),
 
+    // one row per (device, account) binding, written by the signup/signin
+    // handshake. The device fingerprint hashes browser signals; the local
+    // secret is the cheap per-browser token that binds sessions together.
+    // Rows live roughly as long as the binding, and clearing them — a delete
+    // or an enforcement pass moves an account off them — lets a device reuse
+    // its slot for another account.
+    deviceBindings: defineTable({
+      // The device fingerprint hash from @fingerprintjs/fingerprintjs.
+      fingerprintHash: v.string(),
+      // The persisted per-browser random secret.
+      deviceSecret: v.string(),
+      // The account the device is currently bound to.
+      userId: v.string(),
+      // When the binding was last confirmed by a sign-in or signup.
+      boundAt: v.number(),
+    })
+      .index("by_fingerprint", ["fingerprintHash"])
+      .index("by_user", ["userId"])
+      .index("by_secret", ["deviceSecret"]),
+
     // one row per (user, site origin) ownership verification.
     // A site is verified once and remembered, so later exports skip the check.
     siteVerifications: defineTable({
