@@ -215,10 +215,10 @@ const sections: LegalSection[] = [
       <p>
         Questions about these terms can be sent to{" "}
         <a
-          href="mailto:support@framercopy.com"
+          href="mailto:aerixlabs@gmail.com"
           className="font-medium text-canvas-foreground underline underline-offset-4"
         >
-          support@framercopy.com
+          aerixlabs@gmail.com
         </a>
         .
       </p>

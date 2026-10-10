@@ -92,7 +92,7 @@ export default function Settings() {
       setDeleteError(
         err instanceof Error && err.message
           ? err.message
-          : "Your account could not be deleted. Please try again — and if it keeps failing, email support@framercopy.com.",
+          : "Your account could not be deleted. Please try again — and if it keeps failing, email aerixlabs@gmail.com.",
       );
       setDeleting(false);
     }
