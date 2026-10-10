@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/AppShell";
+import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
@@ -95,34 +96,32 @@ export default function ExportDetail() {
         transition={{ duration: 0.4 }}
         className="mt-6"
       >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-[13px] font-medium text-measure-soft">
-              Export detail
-            </p>
-            <h1 className="mt-4 truncate font-display text-[clamp(40px,4.6vw,64px)] font-semibold leading-[1.04] tracking-[-0.03em]">
-              {record.siteName}
-            </h1>
+        <PageHeader
+          eyebrow="Export detail"
+          title={record.siteName}
+          meta={
             <a
               href={record.siteUrl}
               target="_blank"
               rel="noreferrer"
-              className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-canvas-faint transition-colors hover:text-canvas-foreground"
+              className="inline-flex items-center gap-1.5 transition-colors hover:text-canvas-foreground"
             >
               {record.siteUrl}
               <ExternalLink className="size-3.5" />
             </a>
-          </div>
-          <Badge
-            variant="outline"
-            className="self-start rounded-full border-canvas-foreground/20! bg-transparent! font-medium capitalize text-canvas-foreground!"
-          >
-            {record.status}
-          </Badge>
-        </div>
+          }
+          actions={
+            <Badge
+              variant="outline"
+              className="rounded-full border-canvas-foreground/20! bg-transparent! font-medium capitalize text-canvas-foreground!"
+            >
+              {record.status}
+            </Badge>
+          }
+        />
 
         {/* Status panel */}
-        <div className="mt-9 rounded-[20px] border border-panel-border bg-panel p-6">
+        <div className="mt-9 rounded-[20px] border border-panel-border bg-panel p-6 shadow-panel">
           {record.status === "failed" ? (
             <div className="flex items-start gap-3">
               <AlertTriangle className="mt-0.5 size-5 shrink-0 text-info-red" />
@@ -187,10 +186,10 @@ export default function ExportDetail() {
           ].map((stat) => (
             <div
               key={stat.label}
-              className="rounded-[10px] border border-panel-border bg-panel p-6"
+              className="rounded-[16px] border border-panel-border bg-panel p-6 shadow-panel"
             >
               <p className="text-[13px] text-canvas-faint">{stat.label}</p>
-              <p className="mt-2 font-display text-[28px] font-bold tracking-[-0.02em]">
+              <p className="mt-2 font-display text-[28px] font-bold tracking-[-0.02em] tabular-nums">
                 {stat.value}
               </p>
             </div>
@@ -203,7 +202,7 @@ export default function ExportDetail() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.1 }}
-            className="mt-4 rounded-[20px] border border-panel-border bg-panel p-6"
+            className="mt-4 rounded-[20px] border border-panel-border bg-panel p-6 shadow-panel"
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex items-start gap-3">
@@ -246,7 +245,7 @@ export default function ExportDetail() {
               ].map((metric) => (
                 <div
                   key={metric.label}
-                  className="rounded-[10px] border border-panel-border bg-canvas p-4"
+                  className="rounded-[14px] border border-panel-border bg-canvas p-4"
                 >
                   <div className="flex items-center gap-1.5">
                     <Link2 className="size-3.5 text-canvas-faint" />
@@ -254,7 +253,7 @@ export default function ExportDetail() {
                       {metric.label}
                     </span>
                   </div>
-                  <p className="mt-2 font-display text-[28px] font-bold leading-none tracking-[-0.02em]">
+                  <p className="mt-2 font-display text-[28px] font-bold leading-none tracking-[-0.02em] tabular-nums">
                     {metric.value}
                   </p>
                   <p className="mt-2 text-[13px] text-canvas-faint">

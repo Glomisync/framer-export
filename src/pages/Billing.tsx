@@ -1,6 +1,8 @@
+import { AppShell } from "@/components/AppShell";
+import { PageHeader } from "@/components/PageHeader";
 import { api } from "@/convex/_generated/api";
-import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Card,
   CardContent,
@@ -145,51 +147,20 @@ export default function Billing() {
   const freeLeft = monthly ? Math.max(0, monthly.limit - monthly.used) : null;
 
   return (
-    <div className="min-h-screen bg-canvas font-sans text-canvas-foreground antialiased">
-      <header className="sticky top-0 z-50 border-b border-panel-border bg-canvas/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-6">
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 font-display text-[15px] font-bold"
-          >
-            <Logo className="size-6 rounded-[7px]" />
-            Framer Copy
-          </Link>
-          <div className="flex items-center gap-3">
-            <Link
-              to="/settings"
-              className="text-sm text-canvas-muted transition-colors hover:text-canvas-foreground"
-            >
-              Settings
-            </Link>
-            <Link
-              to="/export"
-              className="text-sm text-canvas-muted transition-colors hover:text-canvas-foreground"
-            >
-              Back to exports
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-7xl px-6 pb-32 pt-20">
-        <div className="mx-auto max-w-3xl text-center">
-          <p className="text-[13px] font-medium text-measure-soft">Billing</p>
-          <h1 className="mt-4 font-display text-[clamp(40px,4.6vw,64px)] font-semibold leading-[1.04] tracking-[-0.03em]">
-            Pick how you want to{" "}
-            <br />
-            keep your exports.
-          </h1>
-          <p className="mt-5 max-w-130 text-[17px] leading-[1.6] text-canvas-muted">
-            Free is enough to get a site out of Framer. Pro is for keeping
-            archives on Framer Copy after the export finishes.
-          </p>
-        </div>
+    <AppShell email={user?.email}>
+      <div className="mx-auto max-w-3xl">
+        <PageHeader
+          centered
+          eyebrow="Billing"
+          title="Pick how you want to keep your exports."
+          description="Free is enough to get a site out of Framer. Pro is for keeping archives on Framer Copy after the export finishes."
+        />
+      </div>
 
         {/* Returning from Polar. The plan itself arrives by webhook, so this
             says what happens next rather than claiming the upgrade is done. */}
         {returned === "success" && (
-          <div className="mx-auto mt-12 max-w-3xl rounded-[10px] border border-measure-soft bg-measure-soft/10 p-6 text-center">
+          <div className="mx-auto mt-12 max-w-3xl rounded-[16px] border border-measure-soft/50 bg-measure-dim p-6 text-center">
             <p className="font-display text-[20px] font-medium">
               {isPro ? "You're on Pro." : "Thanks — we're confirming your payment."}
             </p>
@@ -216,7 +187,7 @@ export default function Billing() {
           </div>
         )}
         {returned === "cancelled" && (
-          <div className="mx-auto mt-12 max-w-3xl rounded-[10px] border border-panel-border bg-panel p-6 text-center">
+          <div className="mx-auto mt-12 max-w-3xl rounded-[16px] border border-panel-border bg-panel p-6 text-center">
             <p className="font-display text-[20px] font-medium">
               Checkout closed.
             </p>
@@ -228,7 +199,7 @@ export default function Billing() {
         )}
 
         {error && (
-          <div className="mx-auto mt-12 flex max-w-3xl items-start gap-3 rounded-[10px] border border-destructive/30 bg-destructive/5 p-5">
+          <div className="mx-auto mt-12 flex max-w-3xl items-start gap-3 rounded-[16px] border border-destructive/30 bg-destructive/5 p-5">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
             <p className="text-[14px] leading-[1.5] text-destructive">{error}</p>
           </div>
@@ -236,7 +207,7 @@ export default function Billing() {
 
         {/* What Polar answered the last time it was asked. */}
         {notice && (
-          <div className="mx-auto mt-6 flex max-w-3xl items-start gap-3 rounded-[10px] border border-panel-border bg-panel p-5">
+          <div className="mx-auto mt-6 flex max-w-3xl items-start gap-3 rounded-[16px] border border-panel-border bg-panel p-5">
             <RefreshCw className="mt-0.5 size-4 shrink-0 text-measure-soft" />
             <p className="text-[14px] leading-[1.5]">{notice}</p>
           </div>
@@ -244,15 +215,10 @@ export default function Billing() {
 
         <div className="mx-auto mt-16 grid max-w-3xl gap-4 sm:grid-cols-2">
           <Card
-            className="overflow-hidden p-0"
-            style={
-              isPro
-                ? {}
-                : {
-                    borderColor: "var(--color-measure-soft)",
-                    backgroundColor: "var(--color-measure-soft-10)",
-                  }
-            }
+            className={cn(
+              "overflow-hidden rounded-[20px] border-panel-border bg-panel p-0 shadow-panel",
+              !isPro && "border-measure-soft/40 bg-measure-dim",
+            )}
           >
             {!isPro && (
               <div className="pointer-events-none flex h-8 items-center justify-center bg-measure-soft text-[11px] font-medium text-canvas">
@@ -309,15 +275,10 @@ export default function Billing() {
           </Card>
 
           <Card
-            className="overflow-hidden p-0"
-            style={
-              isPro
-                ? {
-                    borderColor: "var(--color-measure-soft)",
-                    backgroundColor: "var(--color-measure-soft-10)",
-                  }
-                : {}
-            }
+            className={cn(
+              "overflow-hidden rounded-[20px] border-panel-border bg-panel p-0 shadow-panel",
+              isPro && "border-measure-soft/40 bg-measure-dim",
+            )}
           >
             {isPro && (
               <div className="pointer-events-none flex h-8 items-center justify-center bg-measure-soft text-[11px] font-medium text-canvas">
@@ -414,7 +375,7 @@ export default function Billing() {
         {/* An operator note: visible exactly when billing cannot work, which is
             the only time it is useful. */}
         {setup && (!checkoutReady || !webhookReady) && (
-          <section className="mx-auto mt-10 max-w-3xl rounded-[10px] border border-amber-500/30 bg-amber-500/5 p-6">
+          <section className="mx-auto mt-10 max-w-3xl rounded-[16px] border border-amber-500/30 bg-amber-500/5 p-6">
             <p className="flex items-center gap-2 font-display text-[16px] font-medium">
               <AlertTriangle className="size-4 text-amber-500" />
               Polar isn't fully connected yet
@@ -454,7 +415,7 @@ export default function Billing() {
         )}
 
         {plan && (
-          <section className="mx-auto mt-10 max-w-3xl rounded-[10px] border border-panel-border bg-panel p-6">
+          <section className="mx-auto mt-10 max-w-3xl rounded-[20px] border border-panel-border bg-panel p-6 shadow-panel">
             <h2 className="font-display text-[20px] font-medium">
               Your account
             </h2>
@@ -532,9 +493,9 @@ export default function Billing() {
             {PRO_BENEFITS.map((benefit) => (
               <li
                 key={benefit}
-                className="flex gap-3 rounded-[10px] border border-panel-border bg-panel p-5"
+                className="flex gap-3 rounded-[14px] border border-panel-border bg-panel p-5"
               >
-                <span className="flex shrink-0 items-center justify-center rounded-full bg-measure-soft text-[11px] font-medium text-canvas">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-measure-soft text-canvas">
                   <Check className="size-3.5" />
                 </span>
                 <span className="text-[15px] leading-[1.5]">{benefit}</span>
@@ -547,7 +508,6 @@ export default function Billing() {
           Payments are handled by Polar. Cancel any time from the portal — you
           keep Pro until the end of the period you've paid for.
         </p>
-      </main>
-    </div>
+    </AppShell>
   );
 }

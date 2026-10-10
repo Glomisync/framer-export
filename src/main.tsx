@@ -1,6 +1,7 @@
 import '@vly-ai/integrations';
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
+import { SquareLoader } from "@/components/ui/square-loader";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { AlertTriangle } from "lucide-react";
@@ -28,11 +29,12 @@ const Privacy = lazy(() => import("./pages/Privacy.tsx"));
 const Contact = lazy(() => import("./pages/Contact.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
-// Simple loading fallback for route transitions
+// Loading fallback for route transitions: the same square loader the app uses
+// for its own waits, so a route swap never flashes a different-looking screen.
 function RouteLoading() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-canvas">
-      <div className="animate-pulse text-canvas-faint">Loading...</div>
+    <div className="flex min-h-screen items-center justify-center bg-canvas">
+      <SquareLoader className="h-[22px] w-[22px] text-canvas-faint" />
     </div>
   );
 }

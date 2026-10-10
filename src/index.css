@@ -73,6 +73,19 @@
   --color-gold: #ffd60a;
   --color-gold-bright: #fff06a;
 
+  /* The accent at low opacity, for surfaces that are tinted rather than
+     filled: an emphasised plan card, a current-state banner. */
+  --color-measure-dim: rgba(255, 214, 10, 0.06);
+
+  /* Elevation, tuned for the black canvas: a hairline of light along the top
+     edge and a soft, wide shadow underneath. Panels use `shadow-panel`;
+     floating surfaces (menus, dialogs, toasts) use `shadow-pop`. */
+  --shadow-panel: inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
+    0 24px 48px -32px rgba(0, 0, 0, 0.9);
+  --shadow-pop: inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
+    0 20px 44px -16px rgba(0, 0, 0, 0.8);
+  --shadow-button: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
+
   /* Display face for headlines, body face for everything else. */
   --font-display: "General Sans", "Manrope Variable", "Manrope", ui-sans-serif,
     system-ui, sans-serif;
@@ -170,6 +183,8 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
   }
   button:not([disabled]),
   [role="button"]:not([disabled]) {
@@ -179,5 +194,59 @@
   :focus-visible {
     outline: 2px solid #ffffff;
     outline-offset: 2px;
+  }
+
+  /* The app is dark-only, so the platform should render its own chrome that
+     way too: form controls, scrollbars, and the caret all read correctly. */
+  html {
+    color-scheme: dark;
+    /* In-page anchors on the marketing site land below the fixed header. */
+    scroll-padding-top: 6rem;
+    scroll-behavior: smooth;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  ::selection {
+    background: rgba(255, 214, 10, 0.28);
+    color: #ffffff;
+  }
+
+  /* Thin, quiet scrollbars that match the canvas instead of the platform's
+     default bright rails. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2c2c30 transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-color: #2c2c30;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: #3d3d44;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* For strip-like rows that scroll on narrow screens but should not show a
+     rail. */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }

@@ -3,12 +3,14 @@ import { cn } from "@/lib/utils";
 /**
  * A 3×3 square loader.
  *
- * Nine small squares pulse in and out with staggered timing so the pattern reads
- * as "nine dots loading" — the same visual shape as the loader you sent.
+ * Nine small squares pulse in and out with staggered timing so the pattern
+ * reads as "nine dots loading".
  *
- * Kept dependency-free: no styled-components, no extra package. The animation
- * lives in `src/index.css`, and each square is positioned with inline margins so
- * the loader keeps the exact offsets the original had.
+ * It is a plain CSS grid, so it takes its size from the caller (`size-3`, and
+ * so on) and its colour from the current text colour. An earlier version
+ * hard-coded a 50px box in an inline style, which quietly won over every
+ * `h-[14px] w-[14px]` a call site passed and left the loader at full size
+ * inside small buttons. Only the animation lives in `src/index.css`.
  */
 export function SquareLoader({
   className,
@@ -19,43 +21,24 @@ export function SquareLoader({
 
   return (
     <div
-      className={cn("relative inline-flex", className)}
-      style={{ width: "50px", height: "50px" }}
+      role="status"
+      aria-label="Loading"
+      className={cn(
+        "grid size-5 shrink-0 grid-cols-3 gap-[2px] text-canvas-muted",
+        className,
+      )}
       {...props}
     >
       {Array.from({ length: count }, (_, i) => (
-        // Each cell is a 10×10 square inside the 50px box.
         <span
           key={i}
-          className="absolute block h-[10px] w-[10px] bg-canvas-muted"
+          className="aspect-square w-full bg-current"
           style={{
-            // Center the box content; real offsets come from margins below.
-            transform: "translate(-50%, -50%)",
-            top: 25,
-            left: 25,
-            marginTop: squareMarginTopPx(i),
-            marginLeft: squareMarginLeftPx(i),
+            animation: "square-pulse 675ms ease-in-out infinite alternate",
             animationDelay: `${i * 75}ms`,
-            animation:
-              "square-pulse 675ms ease-in-out infinite alternate",
           }}
         />
       ))}
     </div>
   );
-}
-
-const squareTopMargins = [
-  -25, 0, 0, 0, 0, 0, 15, 15, 15,
-];
-const squareLeftMargins = [
-  -25, 0, 15, -25, 0, 15, -25, 0, 15,
-];
-
-function squareMarginTopPx(index: number): number {
-  return squareTopMargins[index] ?? 0;
-}
-
-function squareMarginLeftPx(index: number): number {
-  return squareLeftMargins[index] ?? 0;
 }

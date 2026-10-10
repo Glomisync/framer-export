@@ -202,13 +202,14 @@ const PRICING = [
   {
     name: "Pro",
     price: "$12",
-    note: "Coming soon — keep your archives on our servers.",
+    note: "For keeping archives on our servers and exporting without limits.",
     featured: true,
     features: [
       "Everything in Free",
+      "No monthly export limits",
       "Store up to 10 site archives",
       "Re-download a kept archive any time",
-      "Priority builds",
+      "Change or cancel from Polar's portal",
     ],
   },
 ];
@@ -304,7 +305,9 @@ export default function Landing() {
               asChild
               className="h-8 cursor-pointer rounded-full bg-canvas-foreground! px-4 text-[15px] font-medium text-canvas! hover:opacity-90!"
             >
-              <Link to={user ? "/export" : "/auth"}>Sign up</Link>
+              <Link to={user ? "/export" : "/auth"}>
+                {user ? "Open dashboard" : "Sign up"}
+              </Link>
             </Button>
           </div>
         </div>

@@ -1,4 +1,6 @@
 import { AppShell } from "@/components/AppShell";
+import { PageHeader } from "@/components/PageHeader";
+import { SectionCard } from "@/components/SectionCard";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,25 +13,28 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import { SquareLoader } from "@/components/ui/square-loader";
 import { api } from "@/convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
-import { useAction } from "convex/react";
-import { Mail, Trash2, User } from "lucide-react";
-import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
+import { useAction, useMutation } from "convex/react";
+import { Check, CreditCard, LogOut, Mail, ShieldAlert, User } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 
 export default function Settings() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const deleteAccount = useAction(api.account.deleteAccount);
+  const updateProfile = useMutation(api.users.updateProfile);
+
+  // The name is a draft until it is saved. Null means "not edited yet", so the
+  // field shows whatever the account holds the moment it arrives.
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [name, setName] = useState(user?.name ?? "");
-  const [email, setEmail] = useState(user?.email ?? "");
-  const [saved, setSaved] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+
   // The confirmation dialog, whether a deletion is running, and why the last
   // attempt failed (money is the usual reason: a live subscription Polar would
   // not stop).
@@ -37,13 +42,26 @@ export default function Settings() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const name = nameDraft ?? user?.name ?? "";
+  const savedName = (user?.name ?? "").trim();
+  const dirty = name.trim() !== savedName;
+  const isPro = user?.plan === "pro";
+
+  /** Write the draft name to the account. */
   const handleSave = async () => {
-    if (!name && !email) return;
+    if (!dirty || saving) return;
     setSaving(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      setSaved(true);
-      window.setTimeout(() => setSaved(false), 2500);
+      await updateProfile({ name });
+      setNameDraft(null);
+      setJustSaved(true);
+      window.setTimeout(() => setJustSaved(false), 2500);
+    } catch (err) {
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : "Your profile could not be saved. Please try again.",
+      );
     } finally {
       setSaving(false);
     }
@@ -82,179 +100,171 @@ export default function Settings() {
 
   return (
     <AppShell email={user?.email}>
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-      >
-        <p className="text-[13px] font-medium text-measure-soft">Settings</p>
-        <h1 className="mt-4 font-display text-[clamp(40px,4.6vw,64px)] font-semibold leading-[1.04] tracking-[-0.03em]">
-          Your account.
-        </h1>
-        <p className="mt-5 max-w-130 text-[17px] leading-[1.6] text-canvas-muted">
-          Your name and email are used to identify you across Framer Copy.
-          The plan shown here is the one your account is currently on.
-        </p>
-      </motion.div>
+      <PageHeader
+        eyebrow="Settings"
+        title="Your account."
+        description="Your name and email identify you across Framer Copy. The plan shown here is the one your account is currently on."
+      />
 
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.05 }}
-        className="mt-10 space-y-8"
-      >
+      <div className="mt-10 space-y-6">
         {/* Profile */}
-        <div className="rounded-[20px] border border-panel-border bg-panel p-6">
-          <div className="flex items-center gap-2.5">
-            <User className="size-4 text-canvas-faint" />
-            <h2 className="font-display text-[20px] font-medium">Profile</h2>
-          </div>
-          <p className="mt-3 text-[15px] leading-[1.55] text-canvas-muted">
-            Update how your account is identified.
-          </p>
-
-          <div className="mt-6 space-y-4">
+        <SectionCard
+          icon={User}
+          title="Profile"
+          description="How your account is identified."
+        >
+          <div className="max-w-xl space-y-5">
             <div className="space-y-2">
-              <label className="text-[13px] font-medium text-canvas-foreground">
+              <label
+                htmlFor="profile-name"
+                className="text-[13px] font-medium text-canvas-foreground"
+              >
                 Name
               </label>
               <Input
+                id="profile-name"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setNameDraft(event.target.value);
+                  setJustSaved(false);
+                }}
                 placeholder="Your name"
-                className="h-12 rounded-full border-panel-border bg-canvas! text-canvas-foreground! placeholder:text-canvas-faint!"
+                maxLength={80}
+                autoComplete="name"
+                className="h-11 rounded-[14px] border-panel-border bg-canvas! text-canvas-foreground! placeholder:text-canvas-faint! hover:border-canvas-foreground/20! focus-visible:border-canvas-foreground/30!"
               />
             </div>
 
             <div className="space-y-2">
-              <label className="text-[13px] font-medium text-canvas-foreground">
+              <span className="text-[13px] font-medium text-canvas-foreground">
                 Email
-              </label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
-                <Input
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  disabled
-                  className="h-12 rounded-full border-panel-border bg-canvas! pl-10 text-canvas-foreground! placeholder:text-canvas-faint! opacity-70"
-                />
+              </span>
+              <div className="flex h-11 items-center gap-2.5 rounded-[14px] border border-panel-border bg-canvas px-3.5">
+                <Mail className="size-4 shrink-0 text-canvas-faint" />
+                <span className="min-w-0 flex-1 truncate text-[14px] text-canvas-muted">
+                  {user?.email ?? "—"}
+                </span>
               </div>
               <p className="text-[13px] text-canvas-faint">
-                Email is managed by the sign-in provider. You cannot change it here.
+                Email is managed by your sign-in provider. You cannot change it
+                here.
               </p>
             </div>
 
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-[13px] text-canvas-faint">
-                {saved
-                  ? "Changes saved"
-                  : "No changes have been saved yet"}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <span
+                className={cn(
+                  "flex items-center gap-1.5 text-[13px]",
+                  dirty && !justSaved
+                    ? "text-measure-soft"
+                    : "text-canvas-faint",
+                )}
+                aria-live="polite"
+              >
+                {justSaved && !dirty ? (
+                  <>
+                    <Check className="size-3.5 text-frame" />
+                    Saved
+                  </>
+                ) : dirty ? (
+                  "Unsaved changes"
+                ) : (
+                  "Everything is saved"
+                )}
               </span>
               <Button
                 type="button"
                 variant="secondary"
-                onClick={handleSave}
-                disabled={saving || (!name && !email)}
-                className="h-11 cursor-pointer rounded-full bg-pill! px-4 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
+                onClick={() => void handleSave()}
+                disabled={saving || !dirty}
+                className="h-10 cursor-pointer rounded-full bg-pill! px-4 text-[14px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
               >
                 {saving ? (
                   <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
                 ) : (
-                  <User className="mr-2 size-4" />
+                  <Check className="mr-2 size-4" />
                 )}
                 {saving ? "Saving…" : "Save changes"}
               </Button>
             </div>
           </div>
-        </div>
+        </SectionCard>
 
         {/* Plan */}
-        <div className="rounded-[20px] border border-panel-border bg-panel p-6">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-4 items-center justify-center rounded-full bg-measure-soft/15 text-measure-soft">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-              </svg>
+        <SectionCard
+          icon={CreditCard}
+          title="Plan"
+          description="Your current billing tier."
+          headerExtra={
+            <span
+              className={cn(
+                "rounded-full px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.06em]",
+                isPro
+                  ? "bg-measure-soft/15 text-measure-soft"
+                  : "bg-pill text-canvas-muted",
+              )}
+            >
+              {isPro ? "Pro" : "Free"}
             </span>
-            <h2 className="font-display text-[20px] font-medium">Plan</h2>
-          </div>
-          <p className="mt-3 text-[15px] leading-[1.55] text-canvas-muted">
-            Your current billing tier.
-          </p>
-
-          <Separator className="my-5" />
-
-          <div className="flex items-center justify-between">
-            <div>
+          }
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
               <p className="font-display text-[17px] font-medium">
-                {user?.plan ?? "free"}
+                {isPro ? "Pro" : "Free"}
               </p>
-              <p className="mt-1 text-[13px] text-canvas-faint">
-                {user?.plan === "pro"
-                  ? "Your archives are stored on our servers."
+              <p className="mt-1 text-[13px] leading-[1.5] text-canvas-faint">
+                {isPro
+                  ? "Your archives are stored on our servers, with no monthly export limits."
                   : "Free exports are not stored on our servers."}
               </p>
             </div>
             <Button
               asChild
               variant="secondary"
-              className="h-11 cursor-pointer rounded-full bg-pill! px-4 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
+              className="h-10 cursor-pointer rounded-full bg-pill! px-4 text-[14px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
             >
-              <a href="/billing">Change plan</a>
+              <Link to="/billing">Change plan</Link>
             </Button>
           </div>
-        </div>
+        </SectionCard>
 
-        {/* Sign out */}
-        <div className="rounded-[20px] border border-panel-border bg-panel p-6">
-          <div className="flex items-center gap-2.5">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-              <polyline points="16 17 21 12 16 7"/>
-              <line x1="21" y1="12" x2="9" y2="12"/>
-            </svg>
-            <h2 className="font-display text-[20px] font-medium">Session</h2>
-          </div>
-          <p className="mt-3 text-[15px] leading-[1.55] text-canvas-muted">
-            Sign out of your account on this browser.
-          </p>
-
-          <Separator className="my-5" />
-
+        {/* Session */}
+        <SectionCard
+          icon={LogOut}
+          title="Session"
+          description="Sign out of your account on this browser."
+        >
           <Button
             type="button"
             variant="ghost"
             onClick={() => {
-              signOut();
+              void signOut();
             }}
-            className="h-11 cursor-pointer rounded-full text-canvas-foreground! hover:bg-pill!"
+            className="h-10 cursor-pointer rounded-full border border-panel-border px-4 text-[14px] text-canvas-foreground! hover:bg-pill!"
           >
             Sign out
           </Button>
-        </div>
+        </SectionCard>
 
         {/* Delete account */}
-        <div className="rounded-[20px] border border-info-red/30 bg-panel p-6">
-          <div className="flex items-center gap-2.5">
-            <Trash2 className="size-4 text-info-red" />
-            <h2 className="font-display text-[20px] font-medium">
-              Delete account
-            </h2>
-          </div>
-          <p className="mt-3 max-w-130 text-[15px] leading-[1.55] text-canvas-muted">
-            Deleting your account removes your exports, the archives stored for
-            them, and the sites you verified, and releases your email address.
-            Nothing is kept and it cannot be undone. If you are on Pro, the
-            subscription is cancelled at the same time so it stops renewing.
-          </p>
-
-          <Separator className="my-5" />
-
+        <SectionCard
+          icon={ShieldAlert}
+          title="Delete account"
+          tone="danger"
+          description={
+            <>
+              Deleting your account removes your exports, the archives stored
+              for them, and the sites you verified, and releases your email
+              address. Nothing is kept and it cannot be undone. If you are on
+              Pro, the subscription is cancelled at the same time so it stops
+              renewing.
+            </>
+          }
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-[13px] text-canvas-faint">
-              {user?.plan === "pro"
+              {isPro
                 ? "Your Pro subscription is cancelled as part of this."
                 : "Your account and everything in it."}
             </span>
@@ -265,14 +275,13 @@ export default function Settings() {
                 setDeleteError(null);
                 setConfirmDelete(true);
               }}
-              className="h-11 cursor-pointer rounded-full bg-info-red/10 px-4 text-[15px] font-medium text-info-red! hover:bg-info-red/20!"
+              className="h-10 cursor-pointer rounded-full bg-info-red/10 px-4 text-[14px] font-medium text-info-red! hover:bg-info-red/20!"
             >
-              <Trash2 className="mr-2 size-4" />
               Delete account
             </Button>
           </div>
-        </div>
-      </motion.section>
+        </SectionCard>
+      </div>
 
       <AlertDialog
         open={confirmDelete}
@@ -282,13 +291,15 @@ export default function Settings() {
           if (!open && !deleting) setConfirmDelete(false);
         }}
       >
-        <AlertDialogContent className="rounded-[20px] border-panel-border bg-panel text-canvas-foreground">
+        <AlertDialogContent className="rounded-[20px] border-panel-border bg-panel text-canvas-foreground shadow-pop">
           <AlertDialogHeader>
             <AlertDialogTitle className="font-display text-[20px] font-medium tracking-[-0.02em]">
               Delete your account?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-[15px] leading-[1.55] text-canvas-muted">
-              {user?.email ? `${user.email} and everything in it` : "Your account and everything in it"}{" "}
+              {user?.email
+                ? `${user.email} and everything in it`
+                : "Your account and everything in it"}{" "}
               — every export, every stored archive, and every verified site — is
               removed permanently. Your email address is released, so signing up
               again starts from nothing. This cannot be undone.

@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/AppShell";
+import { PageHeader } from "@/components/PageHeader";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,6 +38,8 @@ import {
   Copy,
   FileText,
   Globe,
+  HardDrive,
+  Image as ImageIcon,
   Layers,
   Loader2,
   Plus,
@@ -45,6 +48,7 @@ import {
   ShieldOff,
   Trash2,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { SquareLoader } from "@/components/ui/square-loader";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -111,11 +115,22 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 /** One labelled figure in the overview strip. */
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  icon: LucideIcon;
+}) {
   return (
-    <div className="rounded-[16px] border border-panel-border bg-panel p-4">
-      <p className="text-[13px] text-canvas-faint">{label}</p>
-      <p className="mt-2 font-display text-[28px] font-medium leading-none tracking-[-0.02em]">
+    <div className="rounded-[16px] border border-panel-border bg-panel p-4 shadow-panel transition-colors duration-200 hover:border-canvas-foreground/15">
+      <div className="flex items-center gap-2 text-canvas-faint">
+        <Icon className="size-3.5" />
+        <p className="text-[13px]">{label}</p>
+      </div>
+      <p className="mt-3 font-display text-[28px] font-medium leading-none tracking-[-0.02em] tabular-nums">
         {value}
       </p>
     </div>
@@ -318,7 +333,7 @@ export function AllowancePanel({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.06 }}
       aria-label="Your allowance"
-      className="mt-6 rounded-[20px] border border-panel-border bg-panel p-4 sm:p-5"
+      className="mt-6 rounded-[20px] border border-panel-border bg-panel p-4 shadow-panel sm:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="font-display text-[17px] font-medium">
@@ -337,7 +352,7 @@ export function AllowancePanel({
             className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5"
           >
             <p className="min-w-0 text-[14px] text-canvas-muted">{row.label}</p>
-            <div className="flex items-baseline gap-3">
+            <div className="flex items-baseline gap-3 tabular-nums">
               <p
                 className={`text-[14px] font-medium ${
                   row.empty
@@ -555,27 +570,18 @@ export default function Export() {
 
   return (
     <AppShell email={user?.email}>
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-      >
-        <p className="text-[13px] font-medium text-measure-soft">Dashboard</p>
-        <h1 className="mt-4 font-display text-[clamp(40px,4.6vw,64px)] font-semibold leading-[1.04] tracking-[-0.03em]">
-          Your exports
-        </h1>
-        <p className="mt-5 max-w-130 text-[17px] leading-[1.6] text-canvas-muted">
-          Paste the address of a published Framer site. We collect its pages and
-          assets and prepare a single archive you can download.
-        </p>
-        {plan && (
-          <p className="mt-4 text-[13px] text-canvas-faint">
-            {pro
+      <PageHeader
+        eyebrow="Dashboard"
+        title="Your exports"
+        description="Paste the address of a published Framer site. We collect its pages and assets and prepare a single archive you can download."
+        meta={
+          plan
+            ? pro
               ? `Pro \u00b7 ${plan.stored} of ${plan.limit} archives stored on our servers`
-              : `Free \u00b7 ${remainingExports} of ${monthlyLimit} exports left this month`}
-          </p>
-        )}
-      </motion.div>
+              : `Free \u00b7 ${remainingExports} of ${monthlyLimit} exports left this month`
+            : undefined
+        }
+      />
 
       {/* Overview */}
       <motion.section
@@ -585,10 +591,22 @@ export default function Export() {
         aria-label="Overview"
         className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4"
       >
-        <Stat label="Exports" value={statValue(String(stats.exports))} />
-        <Stat label="Pages captured" value={statValue(String(stats.pages))} />
-        <Stat label="Assets gathered" value={statValue(String(stats.assets))} />
-        <Stat label="Data gathered" value={statValue(formatBytes(stats.bytes))} />
+        <Stat label="Exports" value={statValue(String(stats.exports))} icon={Layers} />
+        <Stat
+          label="Pages captured"
+          value={statValue(String(stats.pages))}
+          icon={FileText}
+        />
+        <Stat
+          label="Assets gathered"
+          value={statValue(String(stats.assets))}
+          icon={ImageIcon}
+        />
+        <Stat
+          label="Data gathered"
+          value={statValue(formatBytes(stats.bytes))}
+          icon={HardDrive}
+        />
       </motion.section>
 
       <motion.form
@@ -596,7 +614,7 @@ export default function Export() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.05 }}
         onSubmit={handleSubmit}
-        className="mt-6 flex flex-col gap-3 rounded-[20px] border border-panel-border bg-panel p-4"
+        className="mt-6 flex flex-col gap-3 rounded-[20px] border border-panel-border bg-panel p-4 shadow-panel sm:p-5"
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex rounded-full border border-panel-border bg-canvas p-1">
@@ -633,7 +651,7 @@ export default function Export() {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1 flex items-center gap-3 rounded-[10px] border border-panel-border bg-canvas p-2">
+          <div className="relative flex flex-1 items-center gap-3 rounded-[12px] border border-panel-border bg-canvas p-1.5 transition-colors focus-within:border-canvas-foreground/25">
             <Globe className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-canvas-faint" />
             <Input
               value={siteUrl}
@@ -857,7 +875,7 @@ export default function Export() {
           <h2 className="font-display text-[24px] font-medium">
             Verified sites
           </h2>
-          <span className="text-[13px] text-canvas-faint">
+          <span className="text-[13px] tabular-nums text-canvas-faint">
             {verified ? `${verified.length} total` : ""}
           </span>
         </div>
@@ -868,7 +886,7 @@ export default function Export() {
             <Loader2 className="size-5 animate-spin" />
           </div>
         ) : verified.length === 0 ? (
-          <div className="mt-10 rounded-[20px] border border-panel-border bg-panel p-12 text-center">
+          <div className="mt-10 rounded-[20px] border border-panel-border bg-panel p-12 text-center shadow-panel">
             <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-pill text-canvas-foreground">
               <ShieldCheck className="size-5" />
             </span>
@@ -883,7 +901,10 @@ export default function Export() {
         ) : (
           <ul className="mt-2 divide-y divide-panel-border">
             {verified.map((site) => (
-              <li key={site._id} className="flex items-center gap-3">
+              <li
+                key={site._id}
+                className="flex items-center gap-3 -mx-3 rounded-[14px] px-3 transition-colors hover:bg-panel"
+              >
                 <div className="flex min-w-0 flex-1 items-center gap-3 py-5">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-frame/15 text-frame">
                     <CheckCircle2 className="size-4" />
@@ -934,7 +955,7 @@ export default function Export() {
       <div className="mt-16">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-[24px] font-medium">History</h2>
-          <span className="text-[13px] text-canvas-faint">
+          <span className="text-[13px] tabular-nums text-canvas-faint">
             {exports ? `${exports.length} total` : ""}
           </span>
         </div>
@@ -945,7 +966,7 @@ export default function Export() {
             <Loader2 className="size-5 animate-spin" />
           </div>
         ) : exports.length === 0 ? (
-          <div className="mt-10 rounded-[20px] border border-panel-border bg-panel p-12 text-center">
+          <div className="mt-10 rounded-[20px] border border-panel-border bg-panel p-12 text-center shadow-panel">
             <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-pill text-canvas-foreground">
               <Plus className="size-5" />
             </span>
@@ -964,7 +985,7 @@ export default function Export() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: Math.min(index * 0.03, 0.2) }}
-                className="flex items-center gap-3"
+                className="-mx-3 flex items-center gap-3 rounded-[14px] px-3 transition-colors hover:bg-panel"
               >
                 <Link
                   to={`/export/${item._id}`}
