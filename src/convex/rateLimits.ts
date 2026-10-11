@@ -16,6 +16,7 @@ import {
   type RateRule,
   type RateRules,
 } from "./rateRules";
+import { isPaidPlan } from "./subscriptionRules";
 
 /**
  * Rate limits, enforced from one place.
@@ -156,7 +157,9 @@ export const myLimits = query({
     if (userId === null) return null;
 
     const account = await ctx.db.get(userId);
-    const isPro = account?.plan === "pro";
+    // "pro" here means "has paid access", which is both paid tiers — the
+    // subscription and the one-time Lifetime purchase.
+    const isPro = isPaidPlan(account?.plan);
 
     const eventsFor = async (key: string): Promise<number[]> => {
       const rows = await ctx.db

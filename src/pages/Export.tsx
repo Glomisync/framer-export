@@ -580,7 +580,7 @@ export default function Export() {
         meta={
           plan
             ? pro
-              ? `Pro \u00b7 ${plan.stored} of ${plan.limit} archives stored on our servers`
+              ? `Paid \u00b7 unlimited exports — archives are deleted from our servers an hour after each build`
               : `Free \u00b7 ${remainingExports} of ${monthlyLimit} exports left this month`
             : undefined
         }

@@ -45,7 +45,8 @@ export default function Settings() {
   const name = nameDraft ?? user?.name ?? "";
   const savedName = (user?.name ?? "").trim();
   const dirty = name.trim() !== savedName;
-  const isPro = user?.plan === "pro";
+  const isPro = user?.plan === "pro" || user?.plan === "lifetime";
+  const isLifetime = user?.plan === "lifetime";
 
   /** Write the draft name to the account. */
   const handleSave = async () => {
@@ -204,19 +205,19 @@ export default function Settings() {
                   : "bg-pill text-canvas-muted",
               )}
             >
-              {isPro ? "Pro" : "Free"}
+              {isLifetime ? "Lifetime" : isPro ? "Pro" : "Free"}
             </span>
           }
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="font-display text-[17px] font-medium">
-                {isPro ? "Pro" : "Free"}
+                {isLifetime ? "Lifetime" : isPro ? "Pro" : "Free"}
               </p>
               <p className="mt-1 text-[13px] leading-[1.5] text-canvas-faint">
                 {isPro
-                  ? "Your archives are stored on our servers, with no monthly export limits."
-                  : "Free exports are not stored on our servers."}
+                  ? "No monthly export limits. Archives are deleted from our servers an hour after each build."
+                  : "Archives are deleted from our servers an hour after each build."}
               </p>
             </div>
             <Button
@@ -258,14 +259,16 @@ export default function Settings() {
               for them, and the sites you verified, and releases your email
               address. Nothing is kept and it cannot be undone. If you are on
               Pro, the subscription is cancelled at the same time so it stops
-              renewing.
+              renewing; a Lifetime purchase is revoked as part of this.
             </>
           }
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-[13px] text-canvas-faint">
               {isPro
-                ? "Your Pro subscription is cancelled as part of this."
+                ? (isLifetime
+                  ? "Your Lifetime purchase is revoked as part of this."
+                  : "Your Pro subscription is cancelled as part of this.")
                 : "Your account and everything in it."}
             </span>
             <Button
@@ -302,7 +305,8 @@ export default function Settings() {
                 : "Your account and everything in it"}{" "}
               — every export, every stored archive, and every verified site — is
               removed permanently. Your email address is released, so signing up
-              again starts from nothing. This cannot be undone.
+              again starts from nothing, and any Lifetime purchase is revoked.
+              This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
