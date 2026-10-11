@@ -15,7 +15,7 @@ import {
   MAX_CONCURRENT_BUILDS_PRO,
 } from "./rateRules";
 import { normalizeSiteUrl, siteNameFrom, siteOrigin } from "./siteRules";
-import { grantsPro, shouldApplyEvent } from "./subscriptionRules";
+import { grantsPro, isPaidPlan, shouldApplyEvent } from "./subscriptionRules";
 
 /**
  * VERSION 1: whole multi-page Framer sites, exported by Framer users only.
@@ -137,7 +137,7 @@ export const createExport = mutation({
     const userId = String(authId);
 
     const account = await ctx.db.get(authId);
-    const isPro = account?.plan === "pro";
+    const isPro = isPaidPlan(account?.plan);
     const mode: ExportMode = args.mode ?? "full";
 
     // The same parser the dashboard uses, so the two can never disagree about
@@ -204,20 +204,10 @@ export const createExport = mutation({
     // an allowance.
     await enforceRateLimits(ctx, exportStartRequests({ userId, isPro, origin }));
 
-    // Pro accounts may keep up to MAX_STORED_ARCHIVES archives. When the limit
-    // is reached, clear the oldest stored archive so there is room for this one.
-    if (isPro) {
-      const stored = rows.filter((doc) => doc.storageId !== null);
-
-      if (stored.length >= MAX_STORED_ARCHIVES) {
-        stored.sort((a, b) => a.createdAt - b.createdAt);
-        const oldest = stored[0];
-        if (oldest.storageId) {
-          await ctx.storage.delete(oldest.storageId);
-          await ctx.db.patch(oldest._id, { storageId: null });
-        }
-      }
-    }
+    // No plan keeps archives server-side any more: the build action schedules
+    // every archive for reclamation an hour after it is built, so there is
+    // nothing to evict here. Stored rows from before this change are cleaned
+    // up by that timer on their next build, or by account deletion.
 
     const id = await ctx.db.insert("exports", {
       userId,
@@ -332,7 +322,7 @@ export const reclaimFreeStorage = internalMutation({
 export const setUserPlan = internalMutation({
   args: {
     userId: v.id("users"),
-    plan: v.union(v.literal("free"), v.literal("pro")),
+    plan: v.union(v.literal("free"), v.literal("pro"), v.literal("lifetime")),
   },
   handler: async (ctx, args) => {
     await ctx.db.patch(args.userId, { plan: args.plan });
@@ -374,6 +364,15 @@ export const applyPolarSubscription = internalMutation({
       return { applied: false, reason: "superseded by a newer subscription" };
     }
     const isPro = grantsPro(args.status);
+
+    // The subscription tier never revokes a lifetime purchase: a paid-once
+    // customer stays paid even if they later add (and cancel) a subscription.
+    const currentPlan = await ctx.db.get(accountId).then(
+      (row) => row?.plan,
+    );
+    if (currentPlan === "lifetime" && !isPro) {
+      return { applied: false, reason: "lifetime tier is not affected by subscriptions" };
+    }
 
     await ctx.db.patch(accountId, {
       plan: isPro ? "pro" : "free",
@@ -420,7 +419,18 @@ export const reconcilePolarPlan = internalMutation({
   handler: async (ctx, args) => {
     const accountId = ctx.db.normalizeId("users", args.userId);
     const account = accountId ? await ctx.db.get(accountId) : null;
-    const storedPlan = account?.plan === "pro" ? ("pro" as const) : ("free" as const);
+    // A lifetime purchase is not something a subscription read can downgrade.
+    if (account?.plan === "lifetime") {
+      return {
+        changed: false,
+        plan: "lifetime" as const,
+        status: account.subscriptionStatus ?? null,
+        reason: "a lifetime purchase is not affected by subscriptions",
+      };
+    }
+    const storedPlan = isPaidPlan(account?.plan)
+      ? (account.plan as "pro" | "lifetime")
+      : ("free" as const);
     if (!accountId || !account) {
       return {
         changed: false,
@@ -439,7 +449,9 @@ export const reconcilePolarPlan = internalMutation({
       };
     }
 
-    const plan = args.grantsPro ? ("pro" as const) : ("free" as const);
+    const plan = args.grantsPro
+      ? ("pro" as const)
+      : ("free" as const);
     const changed =
       storedPlan !== plan ||
       (account.polarSubscriptionId ?? null) !== (args.subscriptionId ?? null) ||
@@ -478,6 +490,80 @@ export const reconcilePolarPlan = internalMutation({
 });
 
 /**
+ * Grant Lifetime from a verified `order.paid` for the one-time product.
+ *
+ * Idempotent: replayed deliveries find the order id already recorded and
+ * answer "already granted" without writing. Deliberately preserves any
+ * subscription linkage in case the account holds both — if one of the two
+ * access paths later ends, `shouldApplyEvent` and the reconcile read know a
+ * lifetime purchase outlives subscriptions.
+ */
+export const applyLifetimeOrder = internalMutation({
+  args: {
+    userId: v.string(),
+    orderId: v.string(),
+    customerId: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const accountId = ctx.db.normalizeId("users", args.userId);
+    if (accountId === null) {
+      return { applied: false, reason: "no such account" };
+    }
+    const account = await ctx.db.get(accountId);
+    if (!account) return { applied: false, reason: "no such account" };
+
+    if (account.lifetimeOrderId) {
+      return {
+        applied: account.plan === "lifetime",
+        reason:
+          account.plan === "lifetime"
+            ? "lifetime was already granted for this order"
+            : "an order id was already recorded but the plan is not lifetime",
+      };
+    }
+
+    await ctx.db.patch(accountId, {
+      plan: "lifetime",
+      lifetimeOrderId: args.orderId,
+      lifetimePaidAt: Date.now(),
+      ...(args.customerId ? { polarCustomerId: args.customerId } : {}),
+    });
+    return { applied: true, reason: "lifetime granted" };
+  },
+});
+
+/**
+ * Take Lifetime away — only ever from a refund or chargeback webhook.
+ * Refuses unless the recorded order id matches, so one customer's refund
+ * event cannot touch another account that bought its own access.
+ */
+export const revokeLifetime = internalMutation({
+  args: {
+    userId: v.string(),
+    orderId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const accountId = ctx.db.normalizeId("users", args.userId);
+    if (accountId === null) return { applied: false, reason: "no such account" };
+    const account = await ctx.db.get(accountId);
+    if (!account) return { applied: false, reason: "no such account" };
+
+    if (account.plan !== "lifetime" || account.lifetimeOrderId !== args.orderId) {
+      return { applied: false, reason: "not this account's lifetime order" };
+    }
+
+    await ctx.db.patch(accountId, {
+      plan: "free",
+      lifetimeOrderId: undefined,
+      lifetimePaidAt: undefined,
+    });
+
+    await reclaimStoredArchives(ctx, args.userId);
+    return { applied: true, reason: "lifetime revoked after refund" };
+  },
+});
+
+/**
  * The email, plan, and stored subscription for an account, for the billing
  * actions to read.
  *
@@ -493,7 +579,12 @@ export const billingAccount = internalQuery({
     if (!account) return null;
     return {
       email: account.email ?? null,
-      plan: account.plan === "pro" ? ("pro" as const) : ("free" as const),
+      plan: isPaidPlan(account.plan)
+        ? (account.plan as "pro" | "lifetime")
+        : ("free" as const),
+      // True when Pro was bought once, so the UI shows "Lifetime" not
+      // "renews on…".
+      lifetime: account.plan === "lifetime",
       // Null when the account has never completed a checkout.
       subscriptionId: account.polarSubscriptionId ?? null,
       // Polar's status for that subscription, so a caller can tell one that
@@ -607,7 +698,14 @@ export const myPlan = query({
     const { used, fullSiteUsed } = monthlyUsage(rows);
 
     return {
-      plan: account?.plan === "pro" ? ("pro" as const) : ("free" as const),
+      plan: isPaidPlan(account?.plan)
+        ? (account!.plan as "pro" | "lifetime")
+        : ("free" as const),
+      // True when paid access came from the one-time purchase, so the UI says
+      // "Lifetime — paid once" instead of showing renewal copy.
+      lifetime: account?.plan === "lifetime",
+      // When the lifetime purchase was confirmed, for the "paid once on…" line.
+      lifetimePaidAt: account?.lifetimePaidAt ?? null,
       stored: rows.filter((doc) => doc.storageId !== null).length,
       limit: MAX_STORED_ARCHIVES,
       monthly: {

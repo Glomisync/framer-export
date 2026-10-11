@@ -243,7 +243,9 @@ export function AllowancePanel({
     return () => window.clearInterval(timer);
   }, []);
 
-  const pro = plan.plan === "pro";
+  // "pro" covers both paid tiers — the subscription and the one-time
+  // Lifetime purchase — since they carry the same export allowances.
+  const pro = plan.plan === "pro" || plan.plan === "lifetime";
   const monthly = plan.monthly;
   const resetsOn = format(new Date(monthly.resetsAt), "MMMM d");
 
@@ -413,10 +415,11 @@ export default function Export() {
 
   /**
    * Free accounts get a fixed number of exports each calendar month, only one
-   * of which may be a full-site walk. Pro accounts are not limited. The server
-   * enforces the same rules, so these flags only shape what the form offers.
+   * of which may be a full-site walk. Paid accounts (Pro subscription or the
+   * one-time Lifetime purchase) are not limited. The server enforces the same
+   * rules, so these flags only shape what the form offers.
    */
-  const pro = plan?.plan === "pro";
+  const pro = plan?.plan === "pro" || plan?.plan === "lifetime";
   const monthly = plan?.monthly;
   const usedThisMonth = monthly?.used ?? 0;
   const monthlyLimit = monthly?.limit ?? 5;

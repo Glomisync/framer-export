@@ -28,6 +28,8 @@ import { Link, useSearchParams } from "react-router";
 /** What the deployment reports about its Polar configuration. */
 interface PolarSetup {
   checkoutReady: boolean;
+  /** The one-time product + token are set, so Lifetime checkout can start. */
+  lifetimeCheckoutReady: boolean;
   /** The access token is set, so the plan can be read straight from Polar. */
   syncReady: boolean;
   webhookReady: boolean;
@@ -44,19 +46,19 @@ const FREE_FEATURES = [
 ];
 
 const PRO_FEATURES = [
-  "Everything in Free",
-  "No monthly export limits",
-  "Store up to 10 site archives",
-  "Re-download a kept archive any time",
-  "Change or cancel from Polar's portal",
+  "Everything in Free, forever",
+  "No export limits, no monthly caps",
+  "Pay once — no subscription, no renewals",
+  "Archives are deleted an hour after every export",
+  "Nothing you build is ever stored on our servers",
 ];
 
 const PRO_BENEFITS = [
   "Export as often as you like — no monthly limits",
-  "Keep up to ten finished archives on Framer Copy",
-  "Re-download a kept archive any time",
-  "Change your card, download invoices, or cancel yourself",
-  "Keep more sites in your account at once",
+  "One payment of $99 and you're done — no renewals ever",
+  "Every archive is deleted within an hour of the export finishing",
+  "Receipts and proof of purchase live in your Polar account",
+  "Your ZIP is yours: download it, and it never touches our storage again",
 ];
 
 /** Polar sends the buyer back here with one of these. */
@@ -67,7 +69,7 @@ export default function Billing() {
   const [searchParams] = useSearchParams();
 
   const plan = useQuery(api.exports.myPlan);
-  const createCheckout = useAction(api.polar.createProCheckout);
+  const buyLifetime = useAction(api.polar.createLifetimeCheckout);
   const openPortal = useAction(api.polar.createBillingPortal);
   const syncPlan = useAction(api.polar.reconcileProPlan);
   const readSetup = useAction(api.polar.polarStatus);
@@ -95,20 +97,36 @@ export default function Billing() {
     };
   }, [readSetup]);
 
-  const isPro = plan?.plan === "pro";
+  const isPro = plan?.plan === "pro" || plan?.plan === "lifetime";
+  const isLifetime = plan?.plan === "lifetime";
   const checkoutReady = setup?.checkoutReady === true;
+  const lifetimeCheckoutReady = setup?.lifetimeCheckoutReady === true;
   const syncReady = setup?.syncReady === true;
   const webhookReady = setup?.webhookReady === true;
 
   /** Somewhere to come back to once Polar is done with the buyer. */
-  const sendToPolar = async (kind: "checkout" | "portal") => {
-    setBusy(kind);
+  const buyNow = async () => {
+    setBusy("checkout");
     setError(null);
     try {
-      const result =
-        kind === "checkout"
-          ? await createCheckout({ origin: window.location.origin })
-          : await openPortal();
+      const result = await buyLifetime({ origin: window.location.origin });
+      window.location.href = result.url;
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not reach Polar just now. Please try again.",
+      );
+      setBusy(null);
+    }
+  };
+
+  /** The Polar portal, where receipts for the purchase are found. */
+  const openCustomerPortal = async () => {
+    setBusy("portal");
+    setError(null);
+    try {
+      const result = await openPortal();
       window.location.href = result.url;
     } catch (err) {
       setError(
@@ -152,9 +170,9 @@ export default function Billing() {
         <PageHeader
           centered
           eyebrow="Billing"
-          title="Pick how you want to keep your exports."
-          description="Free is enough to get a site out of Framer. Pro is for keeping archives on Framer Copy after the export finishes."
-        />
+        title="Export limits, not archive plans."
+        description="Free gives you five exports a month. Lifetime is one payment of $99 for unlimited exports — and on every plan, archives are deleted within an hour."
+      />
       </div>
 
         {/* Returning from Polar. The plan itself arrives by webhook, so this
@@ -162,11 +180,13 @@ export default function Billing() {
         {returned === "success" && (
           <div className="mx-auto mt-12 max-w-3xl rounded-[16px] border border-measure-soft/50 bg-measure-dim p-6 text-center">
             <p className="font-display text-[20px] font-medium">
-              {isPro ? "You're on Pro." : "Thanks — we're confirming your payment."}
+              {isPro ? "You're paid up." : "Thanks — we're confirming your payment."}
             </p>
             <p className="mt-2 text-[15px] leading-[1.5] text-canvas-muted">
               {isPro
-                ? "Your archives are now kept on Framer Copy, and the monthly export limit is gone."
+                ? isLifetime
+                  ? "Lifetime is active: unlimited exports, one payment, no renewals — ever."
+                  : "You're on Pro: the monthly export limit is gone."
                 : "This page updates on its own the moment the payment is confirmed. If it sits here for more than a minute, ask Polar directly."}
             </p>
             {!isPro && syncReady && (
@@ -287,18 +307,18 @@ export default function Billing() {
             )}
             <CardHeader className="px-6 pt-6">
               <CardTitle className="flex items-center gap-2 font-display text-[17px] font-medium">
-                Pro
+                Lifetime
                 <Sparkles className="size-3.5 text-measure-soft" />
               </CardTitle>
               <p className="mt-4 font-display text-[42px] font-bold leading-none tracking-[-0.04em]">
-                $12
+                $99
                 <span className="ml-1 text-[15px] font-medium tracking-normal text-canvas-muted">
-                  /month
+                  once
                 </span>
               </p>
               <CardDescription className="text-canvas-muted">
-                For keeping finished archives on Framer Copy instead of only
-                downloading a ZIP.
+                One payment, unlimited exports, forever. No subscription and no
+                renewal — the price never comes up again.
               </CardDescription>
             </CardHeader>
             <CardContent className="px-6">
@@ -313,15 +333,13 @@ export default function Billing() {
                   </li>
                 ))}
               </ul>
-              {isPro && plan?.subscription.currentPeriodEnd && (
+              {isLifetime && (
                 <p className="mt-5 text-[13px] leading-[1.5] text-canvas-muted">
-                  {plan.subscription.status === "canceled"
-                    ? `Cancelled — Pro ends ${new Date(
-                        plan.subscription.currentPeriodEnd,
-                      ).toLocaleDateString()}.`
-                    : `Renews ${new Date(
-                        plan.subscription.currentPeriodEnd,
-                      ).toLocaleDateString()}.`}
+                  Paid once on{" "}
+                  {plan?.lifetimePaidAt
+                    ? new Date(plan.lifetimePaidAt).toLocaleDateString()
+                    : "your account"}
+                  . Nothing renews.
                 </p>
               )}
             </CardContent>
@@ -335,16 +353,27 @@ export default function Billing() {
                   <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
                   Checking…
                 </Button>
-              ) : !checkoutReady ? (
+              ) : !lifetimeCheckoutReady ? (
                 <Button
                   disabled
                   className="h-auto cursor-not-allowed rounded-full bg-pill px-4 py-1.5 text-[15px] font-medium text-canvas-faint"
                 >
                   Billing not connected
                 </Button>
-              ) : isPro ? (
+              ) : isLifetime ? (
                 <Button
-                  onClick={() => sendToPolar("portal")}
+                  disabled
+                  variant="secondary"
+                  className="h-auto cursor-not-allowed rounded-full bg-pill px-4 py-1.5 text-[15px] font-medium text-canvas-muted"
+                >
+                  <Check className="mr-2 size-4" />
+                  Owned for life
+                </Button>
+              ) : isPro ? (
+                // A subscriber: Lifetime is already yours in spirit, and the
+                // portal is where the subscription is managed.
+                <Button
+                  onClick={() => openCustomerPortal()}
                   disabled={busy !== null}
                   variant="secondary"
                   className="h-auto cursor-pointer rounded-full bg-pill! px-4 py-1.5 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
@@ -356,7 +385,7 @@ export default function Billing() {
                 </Button>
               ) : (
                 <Button
-                  onClick={() => sendToPolar("checkout")}
+                  onClick={() => buyNow()}
                   disabled={busy !== null}
                   className="h-auto cursor-pointer rounded-full bg-canvas-foreground! px-4 py-1.5 text-[15px] font-medium text-canvas! hover:opacity-90! disabled:cursor-not-allowed"
                 >
@@ -365,7 +394,7 @@ export default function Billing() {
                   ) : (
                     <Zap className="mr-2 size-4" />
                   )}
-                  Upgrade to Pro
+                  Buy Lifetime — $99
                 </Button>
               )}
             </CardFooter>
@@ -388,11 +417,11 @@ export default function Billing() {
             </p>
             <ul className="mt-4 space-y-1.5 text-[13px] leading-[1.5]">
               <li
-                className={checkoutReady ? "text-canvas-muted" : "text-canvas-foreground"}
+                className={lifetimeCheckoutReady ? "text-canvas-muted" : "text-canvas-foreground"}
               >
                 <code className="font-mono">POLAR_ACCESS_TOKEN</code> and{" "}
-                <code className="font-mono">POLAR_PRO_PRODUCT_ID</code> —{" "}
-                {checkoutReady ? "set" : "missing, so checkout can't start"}
+                <code className="font-mono">POLAR_LIFETIME_PRODUCT_ID</code> —{" "}
+                {lifetimeCheckoutReady ? "set" : "missing, so checkout can't start"}
               </li>
               <li
                 className={webhookReady ? "text-canvas-muted" : "text-canvas-foreground"}
@@ -408,8 +437,9 @@ export default function Billing() {
               <code className="break-all font-mono text-canvas-foreground">
                 {setup.webhookUrl || "<deployment>.convex.site/polar/webhook"}
               </code>{" "}
-              and subscribe it to the <code className="font-mono">subscription.*</code>{" "}
-              events.
+              and subscribe it to the <code className="font-mono">order.paid</code>,{" "}
+              <code className="font-mono">order.refunded</code>, and{" "}
+              <code className="font-mono">subscription.*</code> events.
             </p>
           </section>
         )}
@@ -429,10 +459,11 @@ export default function Billing() {
               <div>
                 <dt className="text-[13px] text-canvas-faint">Plan</dt>
                 <dd className="mt-1 text-[15px]">
-                  {isPro ? "Pro" : "Free"}
-                  {isPro && plan.subscription.status
-                    ? ` · ${plan.subscription.status}`
-                    : ""}
+                  {isLifetime
+                    ? "Lifetime"
+                    : isPro
+                      ? `Pro · ${plan.subscription.status ?? "active"}`
+                      : "Free"}
                 </dd>
               </div>
               <div>
@@ -447,10 +478,10 @@ export default function Billing() {
               </div>
               <div>
                 <dt className="text-[13px] text-canvas-faint">
-                  Stored archives
+                  Server storage
                 </dt>
                 <dd className="mt-1 text-[15px]">
-                  {isPro ? `${plan.stored} of ${plan.limit}` : "Not kept on Free"}
+                  Nothing kept — archives are deleted within an hour
                 </dd>
               </div>
             </dl>
@@ -473,8 +504,8 @@ export default function Billing() {
                   Re-check with Polar
                 </Button>
                 <p className="text-[13px] leading-[1.5] text-canvas-muted">
-                  Reads your subscription straight from Polar. Use it if a
-                  payment hasn't appeared here.
+                  Reads your plan straight from Polar. Use it if a payment
+                  hasn't appeared here.
                 </p>
               </div>
             )}
@@ -483,11 +514,12 @@ export default function Billing() {
 
         <section className="mx-auto mt-20 max-w-3xl">
           <h2 className="font-display text-[24px] font-medium">
-            What changes with Pro
+            What changes with Lifetime
           </h2>
           <p className="mt-3 text-[15px] leading-[1.55] text-canvas-muted">
-            Pro is meant for people who want their exports to live on Framer Copy
-            instead of going straight to a local ZIP every time.
+            One payment of $99 removes the export limits for good. What does not
+            change: nothing you export is ever kept on our servers — every
+            archive is deleted within an hour, on every plan.
           </p>
           <ul className="mt-6 space-y-3">
             {PRO_BENEFITS.map((benefit) => (
@@ -505,8 +537,8 @@ export default function Billing() {
         </section>
 
         <p className="mx-auto mt-16 max-w-3xl text-center text-[13px] leading-[1.6] text-canvas-faint">
-          Payments are handled by Polar. Cancel any time from the portal — you
-          keep Pro until the end of the period you've paid for.
+          Payments are handled by Polar. Lifetime is a single payment — there is
+          nothing to cancel.
         </p>
     </AppShell>
   );

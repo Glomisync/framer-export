@@ -200,16 +200,17 @@ const PRICING = [
     ],
   },
   {
-    name: "Pro",
-    price: "$12",
-    note: "For keeping archives on our servers and exporting without limits.",
+    name: "Lifetime",
+    price: "$99",
+    note: "One payment. Unlimited exports, forever — no subscription, no renewals.",
     featured: true,
+    badge: "Pay once",
     features: [
-      "Everything in Free",
-      "No monthly export limits",
-      "Store up to 10 site archives",
-      "Re-download a kept archive any time",
-      "Change or cancel from Polar's portal",
+      "Everything in Free, forever",
+      "No export limits, no monthly caps",
+      "One-time payment — the price never comes up again",
+      "Archives deleted within an hour on every plan",
+      "Nothing you build is ever stored on our servers",
     ],
   },
 ];
@@ -670,7 +671,7 @@ export default function Landing() {
                     </h3>
                     {plan.featured && (
                       <span className="rounded-full bg-measure-soft px-2 py-0.5 text-[11px] font-medium text-canvas">
-                        Soon
+                        {plan.badge ?? "Pay once"}
                       </span>
                     )}
                   </div>
@@ -700,7 +701,9 @@ export default function Landing() {
                         : "mt-8 h-auto w-full cursor-pointer rounded-full bg-pill! px-4 py-1.5 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
                     }
                   >
-                    <Link to={user ? "/export" : "/auth"}>Export a site</Link>
+                    <Link to={user ? "/billing" : "/auth"}>
+                      {plan.featured ? "Get Lifetime — $99" : "Start for free"}
+                    </Link>
                   </Button>
                 </motion.div>
               ))}

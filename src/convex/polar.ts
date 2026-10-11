@@ -137,11 +137,74 @@ function customerIdOf(subscription: Record<string, any>): string | undefined {
 
 // ---- Actions the dashboard calls -----------------------------------------
 
+/**
+ * Start a Lifetime checkout — the one-time $99 purchase.
+ *
+ * Same Polar plumbing as the Pro subscription, but the product it names must
+ * be a one-time product in Polar's catalog (no billing cycle), and the result
+ * is granted by the `order.paid` webhook rather than subscription events.
+ * Metadata carries the account id in, exactly like the subscription flow.
+ */
+export const createLifetimeCheckout = action({
+  args: { origin: v.string() },
+  handler: async (ctx, args): Promise<{ url: string }> => {
+    const authId = await getAuthUserId(ctx);
+    if (authId === null) throw new Error("You must be signed in to purchase.");
+
+    const token = requireEnv("POLAR_ACCESS_TOKEN");
+    const productId = requireEnv("POLAR_LIFETIME_PRODUCT_ID");
+    const userId = String(authId);
+
+    const account = await ctx.runQuery(internal.exports.billingAccount, {
+      userId,
+    });
+    if (!account) throw new Error("Your account could not be found.");
+    if (account.plan !== "free") {
+      throw new Error(
+        account.plan === "lifetime"
+          ? "You already own Lifetime — nothing to buy."
+          : "This account is already on Pro.",
+      );
+    }
+
+    const base = billingOrigin(args.origin);
+    const body: Record<string, unknown> = {
+      products: [productId],
+      success_url: `${base}/billing?lifetime=success`,
+      return_url: `${base}/billing?lifetime=cancelled`,
+      external_customer_id: userId,
+      metadata: { userId },
+    };
+    if (account.email) body.customer_email = account.email;
+
+    const response = await fetch(`${apiBase()}/checkouts/`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) throw new Error(await describeFailure(response));
+
+    const session = (await response.json()) as { url?: unknown };
+    if (typeof session.url !== "string" || !session.url) {
+      throw new Error("Polar did not return a checkout URL.");
+    }
+    return { url: session.url };
+  },
+});
+
 /** Whether checkout and webhooks are wired up, for the setup hint on /billing. */
 export const polarStatus = action({
   args: {},
   handler: async () => ({
     checkoutReady: checkoutConfigured(),
+    // The one-time purchase is wired when its own product id is set.
+    lifetimeCheckoutReady: Boolean(
+      process.env.POLAR_ACCESS_TOKEN && process.env.POLAR_LIFETIME_PRODUCT_ID,
+    ),
     // Reconciling only needs the access token, not the product, so an account
     // can still ask Polar what it holds while checkout is unconfigured.
     syncReady: Boolean(process.env.POLAR_ACCESS_TOKEN),
@@ -392,7 +455,7 @@ export const reconcileProPlan = action({
   args: {},
   handler: async (
     ctx,
-  ): Promise<{ plan: "free" | "pro"; changed: boolean; summary: string }> => {
+  ): Promise<{ plan: "free" | "pro" | "lifetime"; changed: boolean; summary: string }> => {
     const authId = await getAuthUserId(ctx);
     if (authId === null) {
       throw new Error("You must be signed in to check your subscription.");
@@ -518,6 +581,79 @@ export const handlePolarWebhook = internalAction({
     }
 
     const type = typeof event.type === "string" ? event.type : "";
+
+    // The one-time purchase. `order.paid` names the checkout metadata, the
+    // paying customer, and the product — enough to grant Lifetime safely.
+    if (type === "order.paid") {
+      const order = (event.data ?? {}) as Record<string, any>;
+      const orderId = typeof order.id === "string" ? order.id : "";
+      if (!orderId) {
+        return { status: 202, handled: false, reason: "order.paid carried no order id" };
+      }
+
+      // The product must be the Lifetime product: a different product's
+      // order.paid must never upgrade anyone.
+      const lifetimeProductId = process.env.POLAR_LIFETIME_PRODUCT_ID;
+      const orderProductId =
+        typeof order.product_id === "string"
+          ? order.product_id
+          : typeof order.product?.id === "string"
+            ? order.product.id
+            : "";
+      if (
+        !lifetimeProductId ||
+        !orderProductId ||
+        orderProductId !== lifetimeProductId
+      ) {
+        return {
+          status: 202,
+          handled: false,
+          reason: `order.paid is not the lifetime product (${orderProductId || "unknown"})`,
+        };
+      }
+
+      const orderUserId = resolveUserId(order);
+      if (!orderUserId) {
+        return {
+          status: 202,
+          handled: false,
+          reason: "order carried no account id",
+        };
+      }
+
+      const customerId = customerIdOf(order);
+      const result = await ctx.runMutation(internal.exports.applyLifetimeOrder, {
+        userId: orderUserId,
+        orderId,
+        customerId,
+      });
+      return {
+        status: 202,
+        handled: result.applied,
+        reason: `order.paid: ${result.reason}`,
+      };
+    }
+
+    // Refunds and chargebacks of the one-time purchase revoke it — the one
+    // way Lifetime goes away. Other event types arrive at 202/ignored.
+    if (type === "order.refunded") {
+      const order = (event.data ?? {}) as Record<string, any>;
+      const orderId = typeof order.id === "string" ? order.id : "";
+      const orderUserId = resolveUserId(order);
+      if (!orderId || !orderUserId) {
+        return { status: 202, handled: false, reason: `ignored ${type}` };
+      }
+      const result = await ctx.runMutation(internal.exports.revokeLifetime, {
+        userId: orderUserId,
+        orderId,
+      });
+      return {
+        status: 202,
+        handled: result.applied,
+        reason: `order.refunded: ${result.reason}`,
+      };
+    }
+
     if (!type.startsWith("subscription.")) {
       return { status: 202, handled: false, reason: `ignored ${type || "event"}` };
     }

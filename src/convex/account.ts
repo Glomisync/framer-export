@@ -59,14 +59,19 @@ export const deleteAccount = action({
     // Polar still retrying the last one. A cancelled or paused subscription
     // bills nobody. The plan is checked as well, so an account marked Pro by
     // hand still has its subscription stopped when there is one to stop.
-    const subscriptionId = account?.subscriptionId ?? null;
+    // The lifetime tier is deliberately absent here: a one-time purchase has
+    // no subscription, so there is nothing to cancel and nothing renews.
+    const subscriptionId =
+      account?.subscriptionId ?? null;
     let subscriptionCancelled = false;
     let endsAt: number | null = null;
 
     if (
       account !== null &&
       subscriptionId !== null &&
-      (account.plan === "pro" || grantsPro(account.subscriptionStatus ?? ""))
+      (account.plan === "pro" ||
+        (account.plan !== "lifetime" &&
+          grantsPro(account.subscriptionStatus ?? "")))
     ) {
       // Deliberately before the purge: if Polar refuses, the account is left
       // exactly as it was, with the reason shown, rather than deleted while a

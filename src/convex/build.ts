@@ -602,16 +602,17 @@ export const buildExport = internalAction({
         summary,
       });
 
-      // Free users do not keep their archives: they are stored only long enough
-      // for the download, then cleared on a short timer. Pro users keep theirs
-      // (the create step caps a pro account at MAX_STORED_ARCHIVES).
-      if (!isPro) {
-        await ctx.scheduler.runAfter(
-          3600,
-          internal.exports.reclaimFreeStorage,
-          { exportId },
-        );
-      }
+      // No plan keeps its archive. The ZIP is stored only long enough for the
+      // download to be served — one hour — and then deleted, for free, Pro,
+      // and Lifetime alike. Nothing a customer exports persists on our
+      // servers beyond that window; the row's metadata stays, the bytes do
+      // not. (The create step's MAX_STORED_ARCHIVES logic is now inert for
+      // fresh exports since every archive is reclaimed on this timer.)
+      await ctx.scheduler.runAfter(
+        3600,
+        internal.exports.reclaimFreeStorage,
+        { exportId },
+      );
     } catch (error) {
       const message =
         error instanceof Error

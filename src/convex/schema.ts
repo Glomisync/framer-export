@@ -31,9 +31,16 @@ const schema = defineSchema(
 
       role: v.optional(roleValidator), // role of the user. do not remove
 
-      // Billing tier. Missing/"free" keeps no archives on the server; "pro" may
-      // keep up to MAX_STORED_ARCHIVES full-site archives stored at a time.
-      plan: v.optional(v.union(v.literal("free"), v.literal("pro"))),
+      // Billing tier. Missing/"free" keeps no archives on the server;
+      // "pro" (the $19/mo subscription) and "lifetime" (the $99 one-time
+      // purchase) keep the paid limits.
+      plan: v.optional(
+        v.union(
+          v.literal("free"),
+          v.literal("pro"),
+          v.literal("lifetime"),
+        ),
+      ),
 
       // Polar billing linkage, written only by the verified webhook.
       // The customer Polar keeps for this account, so the portal can be opened
@@ -44,7 +51,12 @@ const schema = defineSchema(
       polarSubscriptionId: v.optional(v.string()),
       // Polar's status: active | trialing | past_due | canceled | paused | …
       subscriptionStatus: v.optional(v.string()),
-      // When the current paid period ends, for "renews on…" copy.
+      // Polar linkage from the one-time $99 purchase, written only by the
+      // verified webhook.
+      lifetimeOrderId: v.optional(v.string()),
+      lifetimePaidAt: v.optional(v.number()),
+      // When the current paid period ends, for "renews on…" copy. Not used by
+      // the lifetime tier, which never renews.
       subscriptionCurrentPeriodEnd: v.optional(v.number()),
     }).index("email", ["email"]), // index for the email. do not remove or modify
 

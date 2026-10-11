@@ -13,7 +13,24 @@
  */
 
 /**
- * The statuses that entitle an account to Pro.
+ * The paid tiers.
+ *
+ * "pro" is the Polar subscription; "lifetime" is the one-time $99 purchase,
+ * which never expires and has no subscription behind it. Everything that
+ * checks whether an account has paid access goes through `isPaidPlan`, so a
+ * new tier can never be forgotten at one of the call sites.
+ */
+export type PaidPlan = "pro" | "lifetime";
+
+/** True when the stored plan grants paid access, whatever tier bought it. */
+export function isPaidPlan(
+  plan: string | undefined | null,
+): plan is PaidPlan {
+  return plan === "pro" || plan === "lifetime";
+}
+
+/**
+ * The statuses that entitle an account to Pro (the subscription tier).
  *
  * `past_due` still counts. Polar keeps retrying a failed renewal and only
  * revokes the subscription once it gives up, so cutting a paying customer off
