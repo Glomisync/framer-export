@@ -24,14 +24,9 @@ import { grantsPro, isPaidPlan, shouldApplyEvent } from "./subscriptionRules";
  * (fetching the live site, gathering assets, zipping them) happens in the
  * `buildExport` Node action; these functions own the record and its status.
  *
- * For free users the archive is stored only long enough to serve the download:
- * the build action schedules `reclaimFreeStorage` on a short timer, which
- * deletes the ZIP and clears `storageId`. Pro users keep their archives, up to
- * `MAX_STORED_ARCHIVES` at a time.
- */
-
-/** How many full-site archives a pro account may keep stored at once. */
-export const MAX_STORED_ARCHIVES = 10;
+ * Every archive is stored only long enough to serve the download: the build
+ * action schedules `reclaimFreeStorage` on a short timer, which deletes the
+ * ZIP and clears `storageId`. Nothing is kept server-side on any plan.
 
 /**
  * Free-plan allowance per calendar month, counted in exports. A full-site run
@@ -664,7 +659,7 @@ export const getExport = query({
   },
 });
 
-/** The signed-in account's plan, storage use, and this month's allowance. */
+/** The signed-in account's plan and this month's allowance. */
 export const myPlan = query({
   args: {},
   handler: async (ctx) => {
@@ -672,8 +667,6 @@ export const myPlan = query({
     if (authId === null) {
       return {
         plan: "free" as const,
-        stored: 0,
-        limit: MAX_STORED_ARCHIVES,
         monthly: {
           used: 0,
           limit: FREE_MONTHLY_EXPORTS,
@@ -706,8 +699,6 @@ export const myPlan = query({
       lifetime: account?.plan === "lifetime",
       // When the lifetime purchase was confirmed, for the "paid once on…" line.
       lifetimePaidAt: account?.lifetimePaidAt ?? null,
-      stored: rows.filter((doc) => doc.storageId !== null).length,
-      limit: MAX_STORED_ARCHIVES,
       monthly: {
         used,
         limit: FREE_MONTHLY_EXPORTS,

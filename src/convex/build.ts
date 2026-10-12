@@ -606,8 +606,7 @@ export const buildExport = internalAction({
       // download to be served — one hour — and then deleted, for free, Pro,
       // and Lifetime alike. Nothing a customer exports persists on our
       // servers beyond that window; the row's metadata stays, the bytes do
-      // not. (The create step's MAX_STORED_ARCHIVES logic is now inert for
-      // fresh exports since every archive is reclaimed on this timer.)
+      // not.
       await ctx.scheduler.runAfter(
         3600,
         internal.exports.reclaimFreeStorage,
