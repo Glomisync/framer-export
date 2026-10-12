@@ -23,21 +23,6 @@ const fadeUp = {
 
 const ROTATING = ["pages", "assets", "fonts", "styles", "media"];
 
-/** The exact file list an export writes, shown as a real archive tree. */
-const TREE = [
-  { depth: 0, name: "your-site/", accent: true },
-  { depth: 1, name: "index.html" },
-  { depth: 1, name: "work/index.html" },
-  { depth: 1, name: "about/index.html" },
-  { depth: 1, name: "assets/" },
-  { depth: 2, name: "framerusercontent.com/" },
-  { depth: 3, name: "images/…png", dim: true },
-  { depth: 3, name: "sites/…mjs", dim: true },
-  { depth: 2, name: "fonts.gstatic.com/" },
-  { depth: 3, name: "inter.woff2", dim: true },
-  { depth: 0, name: "your-site.zip", accent: true },
-];
-
 const HERO_FILES = [
   { icon: Layers, name: "your-site/", detail: "", depth: 0, strong: true },
   { icon: FileCode2, name: "index.html", detail: "84 KB", depth: 1 },

@@ -433,6 +433,112 @@ export default function Billing() {
               )}
             </CardFooter>
           </Card>
+
+          <Card
+            className={cn(
+              "overflow-hidden rounded-[20px] border-panel-border bg-panel p-0 shadow-panel",
+              isLifetime && "border-measure-soft/40 bg-measure-dim",
+            )}
+          >
+            {isLifetime && (
+              <div className="pointer-events-none flex h-8 items-center justify-center bg-measure-soft text-[11px] font-medium text-canvas">
+                Your current plan
+              </div>
+            )}
+            <CardHeader className="px-6 pt-6">
+              <CardTitle className="flex items-center gap-2 font-display text-[17px] font-medium">
+                Lifetime
+                <Sparkles className="size-3.5 text-measure-soft" />
+              </CardTitle>
+              <p className="mt-4 font-display text-[42px] font-bold leading-none tracking-[-0.04em]">
+                $99
+                <span className="ml-1 text-[15px] font-medium tracking-normal text-canvas-muted">
+                  once
+                </span>
+              </p>
+              <CardDescription className="text-canvas-muted">
+                One payment, unlimited exports, forever. No subscription and no
+                renewal — the price never comes up again.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-6">
+              <ul className="space-y-2.5">
+                {PRO_FEATURES.map((feature) => (
+                  <li
+                    key={feature}
+                    className="flex gap-2.5 text-[15px] leading-[1.45]"
+                  >
+                    <Check className="mt-0.5 size-4 shrink-0 text-measure-soft" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+              {isLifetime && (
+                <p className="mt-5 text-[13px] leading-[1.5] text-canvas-muted">
+                  Paid once on{" "}
+                  {plan?.lifetimePaidAt
+                    ? new Date(plan.lifetimePaidAt).toLocaleDateString()
+                    : "your account"}
+                  . Nothing renews.
+                </p>
+              )}
+            </CardContent>
+            <CardFooter className="flex items-center px-6 pb-6">
+              {setup === null ? (
+                // Still asking the deployment whether Polar is configured.
+                <Button
+                  disabled
+                  className="h-auto cursor-not-allowed rounded-full bg-pill px-4 py-1.5 text-[15px] font-medium text-canvas-faint"
+                >
+                  <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
+                  Checking…
+                </Button>
+              ) : !lifetimeCheckoutReady ? (
+                <Button
+                  disabled
+                  className="h-auto cursor-not-allowed rounded-full bg-pill px-4 py-1.5 text-[15px] font-medium text-canvas-faint"
+                >
+                  Billing not connected
+                </Button>
+              ) : isLifetime ? (
+                <Button
+                  disabled
+                  variant="secondary"
+                  className="h-auto cursor-not-allowed rounded-full bg-pill px-4 py-1.5 text-[15px] font-medium text-canvas-muted"
+                >
+                  <Check className="mr-2 size-4" />
+                  Owned for life
+                </Button>
+              ) : isMonthly ? (
+                // A subscriber: the portal is where their subscription is
+                // managed, and Lifetime stays one click away after cancelling.
+                <Button
+                  onClick={() => buyNow()}
+                  disabled={busy !== null}
+                  variant="secondary"
+                  className="h-auto cursor-pointer rounded-full bg-pill! px-4 py-1.5 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
+                >
+                  {busy === "checkout" ? (
+                    <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
+                  ) : null}
+                  Buy Lifetime — $99
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => buyNow()}
+                  disabled={busy !== null}
+                  className="h-auto cursor-pointer rounded-full bg-canvas-foreground! px-4 py-1.5 text-[15px] font-medium text-canvas! hover:opacity-90! disabled:cursor-not-allowed"
+                >
+                  {busy === "checkout" ? (
+                    <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
+                  ) : (
+                    <Sparkles className="mr-2 size-4" />
+                  )}
+                  Buy Lifetime — $99
+                </Button>
+              )}
+            </CardFooter>
+          </Card>
         </div>
 
         {/* An operator note: visible exactly when billing cannot work, which is
