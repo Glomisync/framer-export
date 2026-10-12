@@ -579,9 +579,11 @@ export default function Export() {
         description="Paste the address of a published Framer site. We collect its pages and assets and prepare a single archive you can download."
         meta={
           plan
-            ? pro
-              ? `Paid \u00b7 unlimited exports — archives are deleted from our servers an hour after each build`
-              : `Free \u00b7 ${remainingExports} of ${monthlyLimit} exports left this month`
+            ? plan.plan === "pro"
+              ? `Paid \u00b7 unlimited exports — ${plan.stored} of ${plan.storedLimit} ZIPs saved here`
+              : plan.plan === "lifetime"
+                ? "Lifetime \u00b7 unlimited exports — nothing kept on our servers"
+                : `Free \u00b7 ${remainingExports} of ${monthlyLimit} exports left this month`
             : undefined
         }
       />
@@ -1063,7 +1065,7 @@ export default function Export() {
                 ? ""
                 : confirm.kind === "unverify"
                   ? `"${confirm.siteName}" will no longer count as yours. You will need to publish a new code before exporting it again.`
-                  : `"${confirm.siteName}" will be removed from your history and its stored archive is deleted from our servers. This cannot be undone.`}
+                  : `"${confirm.siteName}" will be removed from your history and its saved ZIP is deleted from our servers. This cannot be undone.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

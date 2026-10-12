@@ -602,14 +602,14 @@ export const buildExport = internalAction({
         summary,
       });
 
-      // No plan keeps its archive. The ZIP is stored only long enough for the
-      // download to be served — one hour — and then deleted, for free, Pro,
-      // and Lifetime alike. Nothing a customer exports persists on our
-      // servers beyond that window; the row's metadata stays, the bytes do
-      // not.
+      // One hour after the build the timer re-reads the account's plan and
+      // decides the archive's fate: deleted outright on Free and Lifetime,
+      // kept on Pro up to the account's cap (the oldest evicted past it).
+      // Deciding at timer time rather than build time means an upgrade or a
+      // downgrade in that hour still lands on the right side.
       await ctx.scheduler.runAfter(
         3600,
-        internal.exports.reclaimFreeStorage,
+        internal.exports.reclaimAfterWindow,
         { exportId },
       );
     } catch (error) {

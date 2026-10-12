@@ -185,12 +185,25 @@ const BENEFITS = [
   "Move away from a platform in an afternoon",
 ];
 
-const PRICING = [
+type PricingPlan = {
+  name: string;
+  price: string;
+  /** Appended to the price, e.g. "/month". */
+  priceSuffix?: string;
+  note: string;
+  featured: boolean;
+  badge?: string;
+  cta: string;
+  features: string[];
+};
+
+const PRICING: PricingPlan[] = [
   {
     name: "Free",
     price: "Free",
     note: "Everything you need to get your site out today.",
     featured: false,
+    cta: "Start for free",
     features: [
       "5 exports a month",
       "One of them can be a full site",
@@ -200,16 +213,33 @@ const PRICING = [
     ],
   },
   {
+    name: "Pro",
+    price: "$9",
+    priceSuffix: "/month",
+    note: "Unlimited exports, and your ZIPs stay saved here for re-downloading.",
+    featured: false,
+    badge: "Save your ZIPs",
+    cta: "Get Pro — $9/mo",
+    features: [
+      "Unlimited exports every month",
+      "Full-site runs any day, no monthly cap",
+      "Up to 20 ZIPs kept on our servers",
+      "Re-download any saved ZIP any time",
+      "Cancel in Polar's portal whenever you like",
+    ],
+  },
+  {
     name: "Lifetime",
     price: "$99",
     note: "One payment. Unlimited exports, forever — no subscription, no renewals.",
     featured: true,
     badge: "Pay once",
+    cta: "Get Lifetime — $99",
     features: [
       "Everything in Free, forever",
       "No export limits, no monthly caps",
       "One-time payment — the price never comes up again",
-      "Archives deleted within an hour on every plan",
+      "Every archive deleted within an hour",
       "Nothing you build is ever stored on our servers",
     ],
   },
@@ -654,7 +684,7 @@ export default function Landing() {
               title={<>One export. One view. Nothing hidden.</>}
             />
 
-            <div className="mx-auto mt-16 md:mt-24 grid max-w-3xl gap-4 sm:grid-cols-2">
+            <div className="mx-auto mt-16 md:mt-24 grid max-w-3xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {PRICING.map((plan) => (
                 <motion.div
                   key={plan.name}
@@ -677,6 +707,11 @@ export default function Landing() {
                   </div>
                   <p className="mt-4 font-display text-[42px] font-bold leading-none tracking-[-0.04em]">
                     {plan.price}
+                    {"priceSuffix" in plan && plan.priceSuffix && (
+                      <span className="ml-1 text-[15px] font-medium tracking-normal text-canvas-muted">
+                        {plan.priceSuffix}
+                      </span>
+                    )}
                   </p>
                   <p className="mt-2 text-[15px] leading-[1.45] text-canvas-muted">
                     {plan.note}
@@ -701,9 +736,7 @@ export default function Landing() {
                         : "mt-8 h-auto w-full cursor-pointer rounded-full bg-pill! px-4 py-1.5 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
                     }
                   >
-                    <Link to={user ? "/billing" : "/auth"}>
-                      {plan.featured ? "Get Lifetime — $99" : "Start for free"}
-                    </Link>
+                    <Link to={user ? "/billing" : "/auth"}>{plan.cta}</Link>
                   </Button>
                 </motion.div>
               ))}

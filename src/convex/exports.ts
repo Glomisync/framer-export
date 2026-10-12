@@ -1,3 +1,4 @@
+import type { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -24,9 +25,19 @@ import { grantsPro, isPaidPlan, shouldApplyEvent } from "./subscriptionRules";
  * (fetching the live site, gathering assets, zipping them) happens in the
  * `buildExport` Node action; these functions own the record and its status.
  *
- * Every archive is stored only long enough to serve the download: the build
- * action schedules `reclaimFreeStorage` on a short timer, which deletes the
- * ZIP and clears `storageId`. Nothing is kept server-side on any plan.
+ * Where the archives live depends on the plan. Free and Lifetime accounts
+ * keep none: the build action schedules `reclaimAfterWindow` on a short timer,
+ * which deletes the ZIP and clears `storageId`. Pro (the $9/month subscription)
+ * is the storage plan — the timer keeps the account's archives instead, up to
+ * `PRO_MAX_STORED_ARCHIVES` at a time, evicting the oldest beyond that.
+ */
+
+/**
+ * How many archives an active Pro subscription may keep stored at once.
+ * Reaching the cap never blocks a new export — the oldest saved ZIP is
+ * evicted to make room.
+ */
+export const PRO_MAX_STORED_ARCHIVES = 20;
 
 /**
  * Free-plan allowance per calendar month, counted in exports. A full-site run
@@ -199,10 +210,10 @@ export const createExport = mutation({
     // an allowance.
     await enforceRateLimits(ctx, exportStartRequests({ userId, isPro, origin }));
 
-    // No plan keeps archives server-side any more: the build action schedules
-    // every archive for reclamation an hour after it is built, so there is
-    // nothing to evict here. Stored rows from before this change are cleaned
-    // up by that timer on their next build, or by account deletion.
+    // Whether an archive stays is decided by the reclaim timer, an hour after
+    // the build: it re-reads the account's plan at that moment, so buying or
+    // losing Pro between here and then lands on the right side either way.
+    // Nothing to evict at creation — the cap is enforced when the timer runs.
 
     const id = await ctx.db.insert("exports", {
       userId,
@@ -288,23 +299,90 @@ export const failExport = internalMutation({
 });
 
 /**
- * Delete a free user's stored archive and clear the row.
+ * Delete a stored archive and clear its row.
  *
- * Scheduled by the build action a short time after the export completes, so a
- * free account never keeps the ZIP beyond its download window. Internal-only,
- * so it takes the export id directly rather than relying on an auth session.
+ * Internal-only, so it takes the export id directly rather than relying on an
+ * auth session. Safety-first against a double delete: a blob already gone (or
+ * reclaimed by an eviction) resolves without throwing, since a dangling row is
+ * worth less than a failed reclaim blocking the scheduler.
  */
 export const reclaimFreeStorage = internalMutation({
   args: {
     exportId: v.id("exports"),
   },
   handler: async (ctx, args) => {
-    const doc = await ctx.db.get(args.exportId);
-    if (!doc || !doc.storageId) return;
-    await ctx.storage.delete(doc.storageId);
-    await ctx.db.patch(args.exportId, { storageId: null });
+    await deleteStoredArchive(ctx, args.exportId);
   },
 });
+
+/**
+ * Run one hour after every build, and decide the archive's fate there.
+ *
+ * Reading the plan at timer time rather than build time means an upgrade or a
+ * downgrade inside the hour lands on the right side of the storage policy
+ * either way. On Pro the archive stays (up to the cap, evicting the oldest
+ * when a new one would overflow it); on Free and Lifetime it is deleted.
+ */
+export const reclaimAfterWindow = internalMutation({
+  args: {
+    exportId: v.id("exports"),
+  },
+  handler: async (ctx, args) => {
+    const doc = await ctx.db.get(args.exportId);
+    if (!doc) return;
+
+    if (typeof doc.userId !== "string") return;
+    const accountId = ctx.db.normalizeId("users", doc.userId);
+    if (accountId === null) return;
+    const account = await ctx.db.get(accountId);
+    if (!account) return;
+
+    // Only the Pro subscription keeps archives. Lifetime is paid-once access
+    // with the same delete-an-hour rule as Free, which is exactly what makes
+    // Pro the storage plan rather than just the unlimited-exports plan.
+    if (account.plan === "pro") {
+      await enforceStoredCap(ctx, String(accountId));
+      return;
+    }
+
+    await deleteStoredArchive(ctx, args.exportId);
+  },
+});
+
+/**
+ * Keep an account honest against `PRO_MAX_STORED_ARCHIVES`.
+ *
+ * Superset of the caller's own archive: the newest ones win, the oldest are
+ * deleted — which is also what evicts when a fresh export overflows the cap.
+ */
+async function enforceStoredCap(ctx: MutationCtx, userId: string): Promise<void> {
+  const stored = (
+    await ctx.db
+      .query("exports")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .order("desc")
+      .collect()
+  ).filter((doc) => doc.storageId !== null);
+
+  for (const doc of stored.slice(PRO_MAX_STORED_ARCHIVES)) {
+    await deleteStoredArchive(ctx, doc._id);
+  }
+}
+
+/** Delete one export's blob if it still has one, and clear the row. */
+async function deleteStoredArchive(
+  ctx: MutationCtx,
+  exportId: Id<"exports">,
+): Promise<void> {
+  const doc = await ctx.db.get(exportId);
+  if (!doc || !doc.storageId) return;
+  try {
+    await ctx.storage.delete(doc.storageId);
+  } catch {
+    // Already gone — the clearing below is what matters.
+  }
+  await ctx.db.patch(exportId, { storageId: null });
+}
 
 /**
  * Set an account's plan.
@@ -667,6 +745,9 @@ export const myPlan = query({
     if (authId === null) {
       return {
         plan: "free" as const,
+        stored: 0,
+        storedLimit: PRO_MAX_STORED_ARCHIVES,
+        storedEvictsOldest: false,
         monthly: {
           used: 0,
           limit: FREE_MONTHLY_EXPORTS,
@@ -690,6 +771,10 @@ export const myPlan = query({
 
     const { used, fullSiteUsed } = monthlyUsage(rows);
 
+    // Only the Pro subscription keeps archives; the two numbers below only
+    // mean anything on that plan, and the UI reads them as "of 20 saved".
+    const storedCount = rows.filter((doc) => doc.storageId !== null).length;
+
     return {
       plan: isPaidPlan(account?.plan)
         ? (account!.plan as "pro" | "lifetime")
@@ -699,6 +784,12 @@ export const myPlan = query({
       lifetime: account?.plan === "lifetime",
       // When the lifetime purchase was confirmed, for the "paid once on…" line.
       lifetimePaidAt: account?.lifetimePaidAt ?? null,
+      // Archives this account is currently keeping server-side, and the cap
+      // Pro allows — which is the whole product difference of the $9 plan.
+      stored: storedCount,
+      storedLimit: PRO_MAX_STORED_ARCHIVES,
+      // Reaching the cap evicts the oldest: new exports are never refused.
+      storedEvictsOldest: storedCount >= PRO_MAX_STORED_ARCHIVES,
       monthly: {
         used,
         limit: FREE_MONTHLY_EXPORTS,

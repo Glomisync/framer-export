@@ -53,6 +53,14 @@ const PRO_FEATURES = [
   "Nothing you build is ever stored on our servers",
 ];
 
+const MONTHLY_FEATURES = [
+  "Unlimited exports every month",
+  "Up to 20 ZIPs kept on our servers",
+  "Re-download any saved ZIP any time",
+  "Manage or cancel in Polar's portal",
+  "Deleting one frees the slot for the next",
+];
+
 const PRO_BENEFITS = [
   "Export as often as you like — no monthly limits",
   "One payment of $99 and you're done — no renewals ever",
@@ -61,8 +69,15 @@ const PRO_BENEFITS = [
   "Your ZIP is yours: download it, and it never touches our storage again",
 ];
 
+const MONTHLY_BENEFITS = [
+  "Unlimited exports, billed monthly",
+  "Up to 20 ZIPs saved on our servers for re-downloading",
+  "Cancel in Polar's portal whenever you like",
+  "Your saved ZIPs stay private to your account",
+];
+
 /** Polar sends the buyer back here with one of these. */
-type CheckoutReturn = "success" | "cancelled";
+type CheckoutReturn = "success" | "pro-success" | "cancelled";
 
 export default function Billing() {
   const { user } = useAuth();
@@ -70,6 +85,7 @@ export default function Billing() {
 
   const plan = useQuery(api.exports.myPlan);
   const buyLifetime = useAction(api.polar.createLifetimeCheckout);
+  const buyPro = useAction(api.polar.createProCheckout);
   const openPortal = useAction(api.polar.createBillingPortal);
   const syncPlan = useAction(api.polar.reconcileProPlan);
   const readSetup = useAction(api.polar.polarStatus);
@@ -99,10 +115,32 @@ export default function Billing() {
 
   const isPro = plan?.plan === "pro" || plan?.plan === "lifetime";
   const isLifetime = plan?.plan === "lifetime";
+  const isMonthly = plan?.plan === "pro";
+  // A fresh Upgrade card needs Polar's subscription product wired, which is
+  // distinct from the one-time product behind the Lifetime checkout.
+  const proCheckoutReady =
+    setup?.checkoutReady === true && setup?.lifetimeCheckoutReady === true;
   const checkoutReady = setup?.checkoutReady === true;
   const lifetimeCheckoutReady = setup?.lifetimeCheckoutReady === true;
   const syncReady = setup?.syncReady === true;
   const webhookReady = setup?.webhookReady === true;
+
+  /** Start the $9/month Pro subscription checkout. */
+  const buyProNow = async () => {
+    setBusy("checkout");
+    setError(null);
+    try {
+      const result = await buyPro({ origin: window.location.origin });
+      window.location.href = result.url;
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not reach Polar just now. Please try again.",
+      );
+      setBusy(null);
+    }
+  };
 
   /** Somewhere to come back to once Polar is done with the buyer. */
   const buyNow = async () => {
@@ -170,8 +208,8 @@ export default function Billing() {
         <PageHeader
           centered
           eyebrow="Billing"
-        title="Export limits, not archive plans."
-        description="Free gives you five exports a month. Lifetime is one payment of $99 for unlimited exports — and on every plan, archives are deleted within an hour."
+        title="Export limits, and where your ZIPs live."
+        description="Free gives you five exports a month. Pro is $9/mo for unlimited exports and up to 20 saved ZIPs on our servers. Lifetime is one payment of $99 — unlimited exports, nothing stored."
       />
       </div>
 
@@ -186,7 +224,7 @@ export default function Billing() {
               {isPro
                 ? isLifetime
                   ? "Lifetime is active: unlimited exports, one payment, no renewals — ever."
-                  : "You're on Pro: the monthly export limit is gone."
+                  : "You're on Pro: unlimited exports, and up to 20 ZIPs stay saved here."
                 : "This page updates on its own the moment the payment is confirmed. If it sits here for more than a minute, ask Polar directly."}
             </p>
             {!isPro && syncReady && (
@@ -233,7 +271,7 @@ export default function Billing() {
           </div>
         )}
 
-        <div className="mx-auto mt-16 grid max-w-3xl gap-4 sm:grid-cols-2">
+        <div className="mx-auto mt-16 grid max-w-3xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Card
             className={cn(
               "overflow-hidden rounded-[20px] border-panel-border bg-panel p-0 shadow-panel",
@@ -297,33 +335,33 @@ export default function Billing() {
           <Card
             className={cn(
               "overflow-hidden rounded-[20px] border-panel-border bg-panel p-0 shadow-panel",
-              isPro && "border-measure-soft/40 bg-measure-dim",
+              isMonthly && "border-measure-soft/40 bg-measure-dim",
             )}
           >
-            {isPro && (
+            {isMonthly && (
               <div className="pointer-events-none flex h-8 items-center justify-center bg-measure-soft text-[11px] font-medium text-canvas">
                 Your current plan
               </div>
             )}
             <CardHeader className="px-6 pt-6">
               <CardTitle className="flex items-center gap-2 font-display text-[17px] font-medium">
-                Lifetime
-                <Sparkles className="size-3.5 text-measure-soft" />
+                Pro
+                <Zap className="size-3.5 text-measure-soft" />
               </CardTitle>
               <p className="mt-4 font-display text-[42px] font-bold leading-none tracking-[-0.04em]">
-                $99
+                $9
                 <span className="ml-1 text-[15px] font-medium tracking-normal text-canvas-muted">
-                  once
+                  /month
                 </span>
               </p>
               <CardDescription className="text-canvas-muted">
-                One payment, unlimited exports, forever. No subscription and no
-                renewal — the price never comes up again.
+                Unlimited exports, and your ZIPs stay saved here — re-download
+                any of them whenever you like.
               </CardDescription>
             </CardHeader>
             <CardContent className="px-6">
               <ul className="space-y-2.5">
-                {PRO_FEATURES.map((feature) => (
+                {MONTHLY_FEATURES.map((feature) => (
                   <li
                     key={feature}
                     className="flex gap-2.5 text-[15px] leading-[1.45]"
@@ -333,19 +371,17 @@ export default function Billing() {
                   </li>
                 ))}
               </ul>
-              {isLifetime && (
+              {isMonthly && plan && (
                 <p className="mt-5 text-[13px] leading-[1.5] text-canvas-muted">
-                  Paid once on{" "}
-                  {plan?.lifetimePaidAt
-                    ? new Date(plan.lifetimePaidAt).toLocaleDateString()
-                    : "your account"}
-                  . Nothing renews.
+                  Keeping {plan.stored} of {plan.storedLimit} ZIPs
+                  {plan.stored >= plan.storedLimit
+                    ? " — the oldest is dropped when the next one finishes."
+                    : "."}
                 </p>
               )}
             </CardContent>
             <CardFooter className="flex items-center px-6 pb-6">
               {setup === null ? (
-                // Still asking the deployment whether Polar is configured.
                 <Button
                   disabled
                   className="h-auto cursor-not-allowed rounded-full bg-pill px-4 py-1.5 text-[15px] font-medium text-canvas-faint"
@@ -353,7 +389,7 @@ export default function Billing() {
                   <SquareLoader className="mr-2 h-[14px] w-[14px] shrink-0" />
                   Checking…
                 </Button>
-              ) : !lifetimeCheckoutReady ? (
+              ) : !proCheckoutReady ? (
                 <Button
                   disabled
                   className="h-auto cursor-not-allowed rounded-full bg-pill px-4 py-1.5 text-[15px] font-medium text-canvas-faint"
@@ -367,11 +403,9 @@ export default function Billing() {
                   className="h-auto cursor-not-allowed rounded-full bg-pill px-4 py-1.5 text-[15px] font-medium text-canvas-muted"
                 >
                   <Check className="mr-2 size-4" />
-                  Owned for life
+                  Lifetime owner
                 </Button>
-              ) : isPro ? (
-                // A subscriber: Lifetime is already yours in spirit, and the
-                // portal is where the subscription is managed.
+              ) : isMonthly ? (
                 <Button
                   onClick={() => openCustomerPortal()}
                   disabled={busy !== null}
@@ -385,7 +419,7 @@ export default function Billing() {
                 </Button>
               ) : (
                 <Button
-                  onClick={() => buyNow()}
+                  onClick={() => buyProNow()}
                   disabled={busy !== null}
                   className="h-auto cursor-pointer rounded-full bg-canvas-foreground! px-4 py-1.5 text-[15px] font-medium text-canvas! hover:opacity-90! disabled:cursor-not-allowed"
                 >
@@ -394,7 +428,7 @@ export default function Billing() {
                   ) : (
                     <Zap className="mr-2 size-4" />
                   )}
-                  Buy Lifetime — $99
+                  Upgrade to Pro — $9/mo
                 </Button>
               )}
             </CardFooter>
@@ -461,7 +495,7 @@ export default function Billing() {
                 <dd className="mt-1 text-[15px]">
                   {isLifetime
                     ? "Lifetime"
-                    : isPro
+                    : isMonthly
                       ? `Pro · ${plan.subscription.status ?? "active"}`
                       : "Free"}
                 </dd>
@@ -478,10 +512,12 @@ export default function Billing() {
               </div>
               <div>
                 <dt className="text-[13px] text-canvas-faint">
-                  Server storage
+                  Saved ZIPs on our servers
                 </dt>
                 <dd className="mt-1 text-[15px]">
-                  Nothing kept — archives are deleted within an hour
+                  {isMonthly
+                    ? `${plan.stored} of ${plan.storedLimit} kept`
+                    : "Nothing kept — deleted within an hour"}
                 </dd>
               </div>
             </dl>
@@ -514,12 +550,13 @@ export default function Billing() {
 
         <section className="mx-auto mt-20 max-w-3xl">
           <h2 className="font-display text-[24px] font-medium">
-            What changes with Lifetime
+            Pro or Lifetime — what each changes
           </h2>
           <p className="mt-3 text-[15px] leading-[1.55] text-canvas-muted">
-            One payment of $99 removes the export limits for good. What does not
-            change: nothing you export is ever kept on our servers — every
-            archive is deleted within an hour, on every plan.
+            Pro ($9/mo) removes the export limits and keeps up to 20 ZIPs saved
+            here for re-downloading. Lifetime ($99 once) removes the export
+            limits forever, but nothing you export is ever kept on our servers —
+            every archive is deleted within an hour.
           </p>
           <ul className="mt-6 space-y-3">
             {PRO_BENEFITS.map((benefit) => (
@@ -534,11 +571,29 @@ export default function Billing() {
               </li>
             ))}
           </ul>
+
+          <h2 className="mt-10 font-display text-[24px] font-medium">
+            Pro's storage, in detail
+          </h2>
+          <ul className="mt-6 space-y-3">
+            {MONTHLY_BENEFITS.map((benefit) => (
+              <li
+                key={benefit}
+                className="flex gap-3 rounded-[14px] border border-panel-border bg-panel p-5"
+              >
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-measure-soft text-canvas">
+                  <Check className="size-3.5" />
+                </span>
+                <span className="text-[15px] leading-[1.5]">{benefit}</span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <p className="mx-auto mt-16 max-w-3xl text-center text-[13px] leading-[1.6] text-canvas-faint">
-          Payments are handled by Polar. Lifetime is a single payment — there is
-          nothing to cancel.
+          Payments are handled by Polar. Pro is billed monthly and managed in
+          Polar's portal; Lifetime is a single payment — there is nothing to
+          cancel.
         </p>
     </AppShell>
   );
