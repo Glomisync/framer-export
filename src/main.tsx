@@ -24,6 +24,7 @@ const Export = lazy(() => import("./pages/Export.tsx"));
 const ExportDetail = lazy(() => import("./pages/ExportDetail.tsx"));
 const Billing = lazy(() => import("./pages/Billing.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
+const Admin = lazy(() => import("./pages/Admin.tsx"));
 const Terms = lazy(() => import("./pages/Terms.tsx"));
 const Privacy = lazy(() => import("./pages/Privacy.tsx"));
 const Contact = lazy(() => import("./pages/Contact.tsx"));
@@ -221,6 +222,17 @@ async function bootstrap() {
                     description="Update your profile, plan, or sign out."
                   >
                     <Settings />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <RequireAuth
+                    title="Sign in to view the admin panel"
+                    description="The operations panel is private to Framer Copy operators."
+                  >
+                    <Admin />
                   </RequireAuth>
                 }
               />

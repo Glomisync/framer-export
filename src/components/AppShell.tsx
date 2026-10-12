@@ -1,9 +1,11 @@
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
+import { useQuery } from "convex/react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router";
-import { CreditCard, FileArchive, Settings2 } from "lucide-react";
+import { CreditCard, FileArchive, Settings2, ShieldCheck } from "lucide-react";
+import { api } from "@/convex/_generated/api";
 
 interface AppShellProps {
   children: ReactNode;
@@ -19,6 +21,50 @@ const NAV = [
   { to: "/settings", label: "Settings", icon: Settings2 },
   { to: "/billing", label: "Billing", icon: CreditCard },
 ] as const;
+
+/**
+ * Whether the signed-in account holds the admin role.
+ *
+ * The stats query refunds non-admins and Convex surfaces that as a failed
+ * subscription, so a definite value arriving means "this account is admin".
+ * Null while the session resolves renders as hidden — the safe default.
+ */
+function AdminNavLink({
+  to,
+  title,
+  icon: Icon,
+}: {
+  to: string;
+  title: string;
+  icon: typeof ShieldCheck;
+}) {
+  // One read behind the auth check on the server, and reactive, so a
+  // freshly-promoted admin sees the link without a reload. A definite value
+  // arriving means the account passed the admin guard; a failed subscription
+  // (non-admin) keeps the hook's result undefined, which hides the link.
+  const isAdmin = useQuery(api.admin.adminStats, {}) !== undefined;
+
+  // Hidden until proven admin — the safe default while auth resolves.
+  if (!isAdmin) return null;
+
+  return (
+    <NavLink
+      to={to}
+      title={title}
+      className={({ isActive }) =>
+        cn(
+          "flex h-9 shrink-0 items-center gap-2 rounded-full px-3 transition-colors duration-150",
+          isActive
+            ? "bg-pill text-canvas-foreground shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]"
+            : "text-canvas-muted hover:bg-pill/60 hover:text-canvas-foreground",
+        )
+      }
+    >
+      <Icon className="size-4" />
+      <span className="hidden sm:inline">Admin</span>
+    </NavLink>
+  );
+}
 
 /** The first letter of an address, for the avatar. */
 function initialOf(email: string): string {
@@ -93,6 +139,7 @@ export function AppShell({ children, email, actions }: AppShellProps) {
                 <span className="hidden sm:inline">{label}</span>
               </NavLink>
             ))}
+            <AdminNavLink to="/admin" title="Operator panel" icon={ShieldCheck} />
             <Link
               to="/"
               className="hidden h-9 shrink-0 items-center rounded-full px-3 text-canvas-muted transition-colors duration-150 hover:bg-pill/60 hover:text-canvas-foreground lg:flex"
