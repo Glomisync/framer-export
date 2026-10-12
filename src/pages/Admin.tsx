@@ -1,4 +1,5 @@
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
+import { useState } from "react";
 import {
   AlertTriangle,
   Crown,
@@ -13,6 +14,8 @@ import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { SquareLoader } from "@/components/ui/square-loader";
 import { api } from "@/convex/_generated/api";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 const compact = (value: number) =>
   value >= 1_000_000
@@ -57,6 +60,33 @@ function Stat({
 export default function Admin() {
   const stats = useQuery(api.admin.adminStats, {});
   const users = useQuery(api.admin.adminUsers, {});
+  // One-click owner bootstrap: the signed-in owner's browser grants itself the
+  // admin role (the backend only allows it when the session's email is the
+  // owner email, so this button is inert for everyone else).
+  const claimAdmin = useMutation(api.adminSetup.claimOwnerAdmin);
+  const [claimState, setClaimState] = useState<"idle" | "claiming" | "failed">(
+    "idle",
+  );
+
+  const handleClaim = async () => {
+    if (claimState === "claiming") return;
+    setClaimState("claiming");
+    try {
+      const result = await claimAdmin({});
+      if (result.applied) {
+        // The subscriptions re-run on their own once the row changes; the
+        // denial branch below will fall away without a manual reload.
+        toast.success("You are an admin now.");
+        setClaimState("idle");
+      } else {
+        toast.error(result.reason);
+        setClaimState("failed");
+      }
+    } catch {
+      toast.error("Could not claim admin. Please try again.");
+      setClaimState("failed");
+    }
+  };
 
   // A non-admin gets null for both queries (the backend refuses silently, as
   // designed), so the notice below explains why instead of throwing a failed
@@ -76,18 +106,20 @@ export default function Admin() {
           <div className="mt-10 flex items-start justify-center gap-3 rounded-[16px] border border-destructive/30 bg-destructive/5 p-5">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
             <p className="text-[14px] leading-[1.5] text-destructive">
-              This view is for operators only. Ask an existing admin to set your
-              account's <code>role</code> to <code>admin</code> on{" "}
-              <a
-                href="https://dashboard.convex.dev"
-                target="_blank"
-                rel="noreferrer"
-                className="underline underline-offset-2"
-              >
-                the Convex dashboard
-              </a>
-              .
+              This view is for operators only. If you are the owner, claim access
+              below; otherwise ask an existing admin to set your account's{" "}
+              <code>role</code> to <code>admin</code> on the Convex dashboard.
             </p>
+          </div>
+          <div className="mt-6 flex justify-center">
+            <Button
+              type="button"
+              disabled={claimState === "claiming"}
+              onClick={() => void handleClaim()}
+              className="h-11 cursor-pointer rounded-full bg-canvas-foreground px-6 text-[14px] font-medium text-canvas hover:bg-canvas-foreground/90"
+            >
+              {claimState === "claiming" ? "Claiming…" : "Claim admin access"}
+            </Button>
           </div>
         </div>
       </AppShell>
