@@ -58,10 +58,41 @@ export default function Admin() {
   const stats = useQuery(api.admin.adminStats, {});
   const users = useQuery(api.admin.adminUsers, {});
 
-  // Both queries refuse non-admins the same way, and Convex surfaces that as
-  // a failed subscription, which leaves the hook result undefined here forever.
-  // The stale-state notice below tells the operator why instead of spinning.
+  // A non-admin gets null for both queries (the backend refuses silently, as
+  // designed), so the notice below explains why instead of throwing a failed
+  // subscription into the render path.
   const denied = stats === null && users === null;
+
+  if (denied) {
+    return (
+      <AppShell>
+        <div className="mx-auto max-w-5xl px-6 pt-28 pb-20">
+          <PageHeader
+            centered
+            eyebrow="Admin"
+            title="Operations panel"
+            description="Who is using Framer Copy, and how much they have exported."
+          />
+          <div className="mt-10 flex items-start justify-center gap-3 rounded-[16px] border border-destructive/30 bg-destructive/5 p-5">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+            <p className="text-[14px] leading-[1.5] text-destructive">
+              This view is for operators only. Ask an existing admin to set your
+              account's <code>role</code> to <code>admin</code> on{" "}
+              <a
+                href="https://dashboard.convex.dev"
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-2"
+              >
+                the Convex dashboard
+              </a>
+              .
+            </p>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>
@@ -73,12 +104,11 @@ export default function Admin() {
           description="Who is using Framer Copy, and how much they have exported."
         />
 
-        {stats === undefined ? (
+        {stats === undefined || stats === null || users === undefined || users === null ? (
           <div className="mt-16 flex items-center justify-center gap-3 text-[14px] text-canvas-muted">
             <SquareLoader className="h-[16px] w-[16px]" />
             Loading the numbers…
-          </div>
-        ) : (
+          </div>        ) : (
           <>
             <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Stat
@@ -169,28 +199,10 @@ export default function Admin() {
                         </td>
                       </tr>
                     )}
-                    {users === undefined && (
-                      <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center">
-                          <SquareLoader className="mx-auto h-[14px] w-[14px] text-canvas-faint" />
-                        </td>
-                      </tr>
-                    )}
                   </tbody>
                 </table>
               </div>
             </div>
-
-            {denied && (
-              <div className="mt-10 flex items-start gap-3 rounded-[16px] border border-destructive/30 bg-destructive/5 p-5">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
-                <p className="text-[14px] leading-[1.5] text-destructive">
-                  This view is for operators only. Ask an existing admin to set
-                  your account's <code>role</code> to{" "}
-                  <code>admin</code> on the Convex dashboard.
-                </p>
-              </div>
-            )}
 
             <p className="mt-14 text-center text-[13px] leading-[1.6] text-canvas-faint">
               Counts are live from the database. Only accounts with the{" "}

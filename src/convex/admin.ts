@@ -12,14 +12,20 @@ import { ROLES } from "./schema";
  * whoever controls the deployment controls the panel.
  */
 
-/** Throw unless the signed-in account holds the "admin" role. */
-async function requireAdmin(ctx: QueryCtx): Promise<string> {
+/**
+ * The admin's account id, or null when the caller may not see the panel.
+ *
+ * Returning null instead of throwing keeps a failed subscription off the
+ * page's render path — Convex surfaces a thrown server error through useQuery
+ * as a render-time error, which the error boundary would turn into a full
+ * "something went wrong" screen. Null carries no data, so refusing this way is
+ * exactly as safe as refusing by throwing.
+ */
+async function requireAdmin(ctx: QueryCtx): Promise<string | null> {
   const authId = await getAuthUserId(ctx);
-  if (authId === null) throw new Error("You must be signed in.");
+  if (authId === null) return null;
   const account = await ctx.db.get(authId);
-  if (account?.role !== ROLES.ADMIN) {
-    throw new Error("This view is for operators only.");
-  }
+  if (account?.role !== ROLES.ADMIN) return null;
   return String(authId);
 }
 
@@ -32,7 +38,7 @@ async function requireAdmin(ctx: QueryCtx): Promise<string> {
 export const adminStats = query({
   args: {},
   handler: async (ctx) => {
-    await requireAdmin(ctx);
+    if ((await requireAdmin(ctx)) === null) return null;
 
     const monthStart = (() => {
       const date = new Date();
@@ -114,7 +120,7 @@ export const adminStats = query({
 export const adminUsers = query({
   args: {},
   handler: async (ctx) => {
-    await requireAdmin(ctx);
+    if ((await requireAdmin(ctx)) === null) return null;
 
     const rows: {
       id: string;
