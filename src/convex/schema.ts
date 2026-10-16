@@ -101,6 +101,13 @@ const schema = defineSchema(
       createdAt: v.number(),
       // When the download was served.
       downloadedAt: v.optional(v.number()),
+      // The deploy-ready variant of this archive (Vercel/Netlify/Cloudflare
+      // configs, cache headers, and a deploy guide), built on demand for paid
+      // plans. Ephemeral: cleared an hour after it is generated, never counted
+      // against the storage cap, and separate from `storageId` on purpose —
+      // deleting it must never touch the archive itself.
+      deployStorageId: v.optional(v.id("_storage")),
+      deployGeneratedAt: v.optional(v.number()),
     })
       .index("by_user", ["userId"])
       .index("by_createdAt", ["createdAt"]),

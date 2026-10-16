@@ -689,7 +689,9 @@ export const markDownloaded = mutation({
  * Delete one of the signed-in user's exports.
  *
  * If the row still holds a stored archive (pro accounts keep them), the blob is
- * deleted too, which is what frees the account's storage slot.
+ * deleted too, which is what frees the account's storage slot. The deploy
+ * bundle, if one was generated for this export, goes with them — it is a
+ * derivative of the archive, never a reason to keep its row.
  */
 export const deleteExport = mutation({
   args: {
@@ -704,6 +706,13 @@ export const deleteExport = mutation({
     }
     if (doc.storageId) {
       await ctx.storage.delete(doc.storageId);
+    }
+    if (doc.deployStorageId) {
+      try {
+        await ctx.storage.delete(doc.deployStorageId);
+      } catch {
+        // Already gone — the row deletion below is what matters.
+      }
     }
     await ctx.db.delete(args.exportId);
   },
@@ -822,5 +831,99 @@ export const getDownloadUrl = query({
     if (!doc.storageId) return null;
 
     return await ctx.storage.getUrl(doc.storageId);
+  },
+});
+
+/**
+ * The fields the deploy-bundle action needs from an export row, ownership
+ * checked.
+ *
+ * An action cannot use `ctx.db` directly, so this internal query is its read
+ * path — exactly like `billingAccount` is the read path for the plan. It
+ * returns only what the bundle needs and nothing else, and refuses when the
+ * caller is not the row's owner so the action cannot even learn another
+ * account's export status.
+ */
+export const exportForDeploy = internalQuery({
+  args: { exportId: v.id("exports"), userId: v.string() },
+  handler: async (ctx, args) => {
+    const doc = await ctx.db.get(args.exportId);
+    if (!doc || String(doc.userId) !== args.userId) return null;
+    return {
+      status: doc.status,
+      storageId: doc.storageId ?? null,
+      deployStorageId: doc.deployStorageId ?? null,
+    };
+  },
+});
+
+/**
+ * Record a freshly built deploy bundle on an export row.
+ *
+ * Called only by the buildDeployBundle action, after it has stored the blob;
+ * nothing here can mis-attribute because ownership was checked before the
+ * bundle was built. Drops the new blob entirely when the row went away while
+ * the bundle was being generated, so no orphan survives a mid-build deletion.
+ */
+export const setDeployBundle = internalMutation({
+  args: {
+    exportId: v.id("exports"),
+    deployStorageId: v.id("_storage"),
+  },
+  handler: async (ctx, args) => {
+    if (!(await ctx.db.get(args.exportId))) {
+      await ctx.storage.delete(args.deployStorageId);
+      return;
+    }
+    await ctx.db.patch(args.exportId, {
+      deployStorageId: args.deployStorageId,
+      deployGeneratedAt: Date.now(),
+    });
+  },
+});
+
+/**
+ * Delete one export's deploy bundle and clear its row.
+ *
+ * Bundle-only: the archive's `storageId` is untouched, because deleting the
+ * derived artifact must never shorten the life of the artifact it came from.
+ * Safe on a double delete the same way `deleteStoredArchive` is.
+ */
+export const reclaimDeployBundle = internalMutation({
+  args: {
+    exportId: v.id("exports"),
+  },
+  handler: async (ctx, args) => {
+    const doc = await ctx.db.get(args.exportId);
+    if (!doc?.deployStorageId) return;
+    try {
+      await ctx.storage.delete(doc.deployStorageId);
+    } catch {
+      // Already gone — clearing the row below is what matters.
+    }
+    await ctx.db.patch(args.exportId, {
+      deployStorageId: undefined,
+      deployGeneratedAt: undefined,
+    });
+  },
+});
+
+/**
+ * A short-lived download URL for an export's deploy-ready bundle.
+ *
+ * The bundle is ephemeral and only ever exists between its generation and the
+ * reclaim timer, so this returns null when there is none rather than erroring
+ * — the button on the page recovers by building a fresh one.
+ */
+export const getDeployUrl = query({
+  args: { exportId: v.id("exports") },
+  handler: async (ctx, args) => {
+    const userId = await authIdString(ctx);
+    if (userId === null) return null;
+
+    const doc = await ctx.db.get(args.exportId);
+    if (!doc || doc.userId !== userId || !doc.deployStorageId) return null;
+
+    return await ctx.storage.getUrl(doc.deployStorageId);
   },
 });

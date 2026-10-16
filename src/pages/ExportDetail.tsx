@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatBytes, parseList } from "@/lib/export-format";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -14,11 +14,12 @@ import {
   ExternalLink,
   FileArchive,
   Link2,
+  Rocket,
   ShieldCheck,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { SquareLoader } from "@/components/ui/square-loader";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 
 export default function ExportDetail() {
@@ -30,7 +31,18 @@ export default function ExportDetail() {
     api.exports.getDownloadUrl,
     id ? { exportId: id } : "skip",
   );
+  const deployUrl = useQuery(
+    api.exports.getDeployUrl,
+    id ? { exportId: id } : "skip",
+  );
+  const plan = useQuery(api.exports.myPlan);
   const markDownloaded = useMutation(api.exports.markDownloaded);
+  const buildDeployBundle = useAction(api.deployBundle.buildDeployBundle);
+
+  // A bundle the row already points at (built within the last hour) shows a
+  // re-download button instead of asking to be built again.
+  const [buildingBundle, setBuildingBundle] = useState(false);
+  const [bundleError, setBundleError] = useState<string | null>(null);
 
   const pages = useMemo(() => (record ? parseList(record.pages) : []), [record]);
   const assets = useMemo(
@@ -44,6 +56,36 @@ export default function ExportDetail() {
       await markDownloaded({ exportId: id });
     } catch {
       // Recording the download is best-effort; the archive still downloads.
+    }
+  };
+
+  /**
+   * Build the deploy bundle from the stored archive and hand it straight to
+   * the browser. A fresh bundle can be built again any time within the hour
+   * window the row already advertises; the row's deployStorageId makes that
+   * legible on the page as a re-download button.
+   */
+  const handleDeployBundle = async () => {
+    if (!id || buildingBundle) return;
+    setBuildingBundle(true);
+    setBundleError(null);
+    try {
+      const { url } = await buildDeployBundle({ exportId: id });
+      // Point the browser straight at the new bundle on convex storage.
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${record?.siteName ?? "site"}-deploy.zip`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    } catch (err) {
+      setBundleError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not build the deploy bundle. Please try again.",
+      );
+    } finally {
+      setBuildingBundle(false);
     }
   };
 
@@ -79,6 +121,7 @@ export default function ExportDetail() {
   }
 
   const isReady = record.status === "ready" || record.status === "downloaded";
+  const isPaid = plan !== undefined && plan.plan !== "free";
 
   return (
     <AppShell>
@@ -176,6 +219,56 @@ export default function ExportDetail() {
             </div>
           )}
         </div>
+
+        {/* Deploy bundle: production-ready artifact for paid plans. */}
+        {isReady && (
+          <div className="mt-4 rounded-[20px] border border-panel-border bg-panel p-6 shadow-panel">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+              <div className="flex items-start gap-3">
+                <Rocket className="mt-0.5 size-5 shrink-0 text-measure-soft" />
+                <div>
+                  <p className="font-medium">Deploy-ready bundle</p>
+                  <p className="mt-1 max-w-xl text-[15px] leading-[1.55] text-canvas-muted">
+                    The same files packaged for deployment: Vercel, Netlify, and
+                    Cloudflare Pages configs, a one-year cache policy for the
+                    assets, and a step-by-step guide. Unzip it, drop it on your
+                    host, and publish.
+                  </p>
+                  {bundleError && (
+                    <p className="mt-3 flex items-start gap-2 text-[14px] leading-[1.5] text-destructive">
+                      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                      {bundleError}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {isPaid ? (
+                <Button
+                  onClick={() => void handleDeployBundle()}
+                  disabled={buildingBundle}
+                  className="h-11 shrink-0 cursor-pointer rounded-full bg-canvas-foreground! px-4 text-[15px] font-medium text-canvas! hover:opacity-90! disabled:cursor-not-allowed"
+                >
+                  {buildingBundle ? (
+                    <SquareLoader className="mr-2 h-[16px] w-[16px] shrink-0" />
+                  ) : (
+                    <Rocket className="mr-2 size-4" />
+                  )}
+                  {deployUrl ? "Rebuild & download bundle" : "Build & download bundle"}
+                </Button>
+              ) : (
+                <Button
+                  asChild
+                  variant="secondary"
+                  className="h-11 shrink-0 cursor-pointer rounded-full bg-pill! px-4 text-[15px] font-medium text-canvas-foreground! hover:bg-pill-hover!"
+                >
+                  <Link to="/billing">
+                    In Pro &amp; Lifetime — upgrade
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Stats */}
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3">

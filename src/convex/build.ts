@@ -385,7 +385,10 @@ export const buildExport = internalAction({
     mode: v.union(v.literal("full"), v.literal("single")),
   },
   handler: async (ctx, args) => {
-    const { exportId, siteUrl, isPro, mode } = args;
+    const { exportId, siteUrl, mode } = args;
+    // `args.isPro` is deliberately not relied on here: the archive's fate is
+    // decided by the reclaim timer an hour later, which re-reads the plan at
+    // that moment so an upgrade or downgrade inside the hour lands correctly.
     try {
       const origin = new URL(siteUrl).origin;
       const maxPages = mode === "single" ? SINGLE_PAGE_LIMIT : MAX_PAGES;
@@ -602,13 +605,14 @@ export const buildExport = internalAction({
         summary,
       });
 
-      // One hour after the build the timer re-reads the account's plan and
-      // decides the archive's fate: deleted outright on Free and Lifetime,
-      // kept on Pro up to the account's cap (the oldest evicted past it).
-      // Deciding at timer time rather than build time means an upgrade or a
-      // downgrade in that hour still lands on the right side.
+      // One hour after the build (runAfter takes milliseconds) the timer
+      // re-reads the account's plan and decides the archive's fate: deleted
+      // outright on Free and Lifetime, kept on Pro up to the account's cap
+      // (the oldest evicted past it). Deciding at timer time rather than
+      // build time means an upgrade or a downgrade in that hour still lands
+      // on the right side.
       await ctx.scheduler.runAfter(
-        3600,
+        3600 * 1000,
         internal.exports.reclaimAfterWindow,
         { exportId },
       );

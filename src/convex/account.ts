@@ -110,13 +110,22 @@ export const purgeAccount = internalMutation({
     email: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    // The archives, then the records that point at them.
+    // The archives, then the records that point at them. The deploy bundle —
+    // a derivative artifact generated on demand for paid exports — goes with
+    // its source, or account deletion would orphan a blob nothing can reach.
     const rows = await ctx.db
       .query("exports")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
       .collect();
     for (const doc of rows) {
       if (doc.storageId) await ctx.storage.delete(doc.storageId);
+      if (doc.deployStorageId) {
+        try {
+          await ctx.storage.delete(doc.deployStorageId);
+        } catch {
+          // Already gone — the row deletion below is what matters.
+        }
+      }
       await ctx.db.delete(doc._id);
     }
 
