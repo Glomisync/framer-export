@@ -76,8 +76,13 @@ const MONTHLY_BENEFITS = [
   "Your saved ZIPs stay private to your account",
 ];
 
-/** Polar sends the buyer back here with one of these. */
-type CheckoutReturn = "success" | "pro-success" | "cancelled";
+/** Polar sends the buyer back here with one of these.
+ *
+ * The Pro checkout returns `?checkout=…` and the Lifetime checkout returns
+ * `?lifetime=…` — both are read, so a completed purchase always lands on the
+ * explanation of what happens next.
+ */
+type CheckoutReturn = "success" | "cancelled";
 
 export default function Billing() {
   const { user } = useAuth();
@@ -96,7 +101,9 @@ export default function Billing() {
   // What Polar said the last time it was asked directly.
   const [notice, setNotice] = useState<string | null>(null);
 
-  const returned = searchParams.get("checkout") as CheckoutReturn | null;
+  const returned = (
+    searchParams.get("checkout") ?? searchParams.get("lifetime")
+  ) as CheckoutReturn | null;
 
   // Configuration never changes while the page is open, so read it once.
   useEffect(() => {
