@@ -23,11 +23,13 @@ const NAV = [
 ] as const;
 
 /**
- * Whether the signed-in account holds the admin role.
+ * The dashboard's admin section link.
  *
- * The stats query refunds non-admins and Convex surfaces that as a failed
- * subscription, so a definite value arriving means "this account is admin".
- * Null while the session resolves renders as hidden — the safe default.
+ * Shown only when the signed-in account's own `role` is "admin". The value is
+ * read from the account row itself, which nothing a browser can call changes —
+ * promotions happen through the owner-gated setup mutation or the Convex
+ * dashboard — so a member cannot talk their tab into appearing. The panel at
+ * /admin is guarded independently on the server either way.
  */
 function AdminNavLink({
   to,
@@ -38,14 +40,13 @@ function AdminNavLink({
   title: string;
   icon: typeof ShieldCheck;
 }) {
-  // One read behind the auth check on the server, and reactive, so a
-  // freshly-promoted admin sees the link without a reload. A definite value
-  // arriving means the account passed the admin guard; a failed subscription
-  // (non-admin) keeps the hook's result undefined, which hides the link.
-  const isAdmin = useQuery(api.admin.adminStats, {}) !== undefined;
+  // Reactive, so a freshly-promoted admin sees the link without a reload, and
+  // a demoted account loses it just as quickly.
+  const user = useQuery(api.users.currentUser);
 
-  // Hidden until proven admin — the safe default while auth resolves.
-  if (!isAdmin) return null;
+  // Hidden until the account row says "admin" — including while auth and the
+  // row resolve, so nobody is ever flashed the link by accident.
+  if (user?.role !== "admin") return null;
 
   return (
     <NavLink
