@@ -163,6 +163,25 @@ const STEPS = [
   },
 ];
 
+const LAUNCHES = [
+  {
+    date: "Shipped Oct 2026",
+    badge: "New",
+    title: "Ready-to-deploy ZIPs",
+    body: "Every archive now opens straight into a deployable folder — index.html at the root, assets beside it. Unzip, point any static host at the folder, and you are live. No reshuffling, no broken paths.",
+  },
+  {
+    date: "Sep 2026",
+    title: "Saved archives on Pro",
+    body: "Pro accounts keep their last 20 ZIPs on our servers, so a deleted folder on your laptop is no longer a lost export. Re-download any saved archive from the dashboard, any time.",
+  },
+  {
+    date: "Aug 2026",
+    title: "25-page full-site runs",
+    body: "One run now crawls up to 25 pages — mega-menus, footers, and depth-three routes included — and rewrites every link to resolve inside the archive, not back at the Framer CDN.",
+  },
+];
+
 const BENEFITS = [
   "Stop stitching pages together by hand",
   "Hand the archive to any host you like",
@@ -301,6 +320,12 @@ export default function Landing() {
               className="flex h-8 items-center rounded-full px-3 transition-colors duration-100 hover:text-canvas-foreground"
             >
               How it works
+            </a>
+            <a
+              href="#launches"
+              className="flex h-8 items-center rounded-full px-3 transition-colors duration-100 hover:text-canvas-foreground"
+            >
+              New launches
             </a>
             <a
               href="#pricing"
@@ -657,6 +682,47 @@ export default function Landing() {
           </motion.figure>
         </section>
 
+        {/* New launches */}
+        <section
+          id="launches"
+          className="scroll-mt-20 mx-auto w-full max-w-7xl px-6 py-20 md:py-30"
+        >
+          <SectionHeading
+            eyebrow="New launches"
+            title={<>Freshly shipped.</>}
+          >
+            Framer Copy improves week over week. Here is what landed most
+            recently — ready-to-deploy ZIPs lead the list.
+          </SectionHeading>
+
+          <div className="mt-16 md:mt-24 grid gap-10 md:grid-cols-3">
+            {LAUNCHES.map((launch) => (
+              <motion.article
+                key={launch.title}
+                {...fadeUp}
+                className="rounded-[10px] border border-panel-border bg-panel/40 p-6"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="font-mono text-[13px] text-canvas-faint">
+                    {launch.date}
+                  </p>
+                  {"badge" in launch && launch.badge && (
+                    <span className="rounded-full bg-measure-soft px-2 py-0.5 text-[11px] font-medium text-canvas">
+                      {launch.badge}
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-4 font-display text-[22px] font-medium">
+                  {launch.title}
+                </h3>
+                <p className="mt-2.5 text-[15px] leading-[1.55] text-canvas-muted">
+                  {launch.body}
+                </p>
+              </motion.article>
+            ))}
+          </div>
+        </section>
+
         {/* Pricing */}
         <section
           id="pricing"
@@ -805,6 +871,14 @@ export default function Landing() {
                   className="text-sm text-canvas-muted transition-colors hover:text-canvas-foreground"
                 >
                   How it works
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#launches"
+                  className="text-sm text-canvas-muted transition-colors hover:text-canvas-foreground"
+                >
+                  New launches
                 </a>
               </li>
               <li>
