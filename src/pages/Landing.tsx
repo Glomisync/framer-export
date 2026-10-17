@@ -721,6 +721,16 @@ export default function Landing() {
               </motion.article>
             ))}
           </div>
+
+          <motion.div {...fadeUp} className="mt-12 text-center">
+            <Link
+              to="/updates"
+              className="group inline-flex items-center gap-2 text-[15px] font-medium text-canvas-muted transition-colors hover:text-canvas-foreground"
+            >
+              View the full changelog
+              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          </motion.div>
         </section>
 
         {/* Pricing */}
@@ -880,6 +890,14 @@ export default function Landing() {
                 >
                   New launches
                 </a>
+              </li>
+              <li>
+                <Link
+                  to="/updates"
+                  className="text-sm text-canvas-muted transition-colors hover:text-canvas-foreground"
+                >
+                  Updates
+                </Link>
               </li>
               <li>
                 <a

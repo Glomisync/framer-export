@@ -28,6 +28,7 @@ const Admin = lazy(() => import("./pages/Admin.tsx"));
 const Terms = lazy(() => import("./pages/Terms.tsx"));
 const Privacy = lazy(() => import("./pages/Privacy.tsx"));
 const Contact = lazy(() => import("./pages/Contact.tsx"));
+const Updates = lazy(() => import("./pages/Updates.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 // Loading fallback for route transitions: the same square loader the app uses
@@ -239,6 +240,7 @@ async function bootstrap() {
               <Route path="/terms" element={<Terms />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/contact" element={<Contact />} />
+              <Route path="/updates" element={<Updates />} />
               <Route path="/dashboard" element={<Navigate to="/export" replace />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
