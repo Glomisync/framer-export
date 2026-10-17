@@ -15,7 +15,8 @@ import { SquareLoader } from "@/components/ui/square-loader";
 import { useAuth } from "@/hooks/use-auth";
 import { getDeviceIdentity } from "@/lib/deviceFingerprint";
 import { useMutation } from "convex/react";
-import { ArrowRight, Laptop, Lock, Mail, RefreshCw, ShieldAlert } from "lucide-react";
+import { AlertTriangle, ArrowRight, Laptop, Lock, Mail, RefreshCw, ShieldAlert } from "lucide-react";
+import { motion } from "framer-motion";
 import { type FormEvent, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -288,8 +289,20 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas font-sans text-canvas-foreground antialiased">
-      <div className="flex flex-1 items-center justify-center px-6 py-16">
-        <Card className="w-full max-w-[380px] rounded-[20px] border-panel-border bg-panel pb-0 shadow-none">
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden px-6 py-16">
+        {/* The same warm halo the marketing site closes on, so signing in feels
+            like walking into the same room the landing page built. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 h-150 max-h-[80vh] w-150 max-w-[90vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,214,10,0.13),transparent_72%)]"
+        />
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="relative w-full max-w-[380px]"
+        >
+        <Card className="w-full rounded-[20px] border-panel-border bg-panel pb-0 shadow-none">
           <CardHeader className="text-center">
             <div className="flex justify-center">
               <button
@@ -433,7 +446,14 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
               </Button>
             </form>
 
-            {error && <p className="text-[13px] text-destructive">{error}</p>}
+            {error && (
+              <div className="flex items-start gap-2.5 rounded-[12px] border border-info-red/30 bg-info-red/10 p-3">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-info-red" />
+                <p className="text-[13px] leading-[1.5] text-canvas-foreground">
+                  {error}
+                </p>
+              </div>
+            )}
 
             {isReset && (
               <div className="space-y-2 text-center">
@@ -492,6 +512,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             </p>
           </CardFooter>
         </Card>
+        </motion.div>
       </div>
     </div>
   );

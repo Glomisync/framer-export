@@ -356,7 +356,13 @@ export default function Landing() {
 
       <main>
         {/* Hero */}
-        <section className="flex flex-col items-center space-y-7 bg-canvas px-6 pt-37.5 text-center">
+        <section className="relative isolate flex flex-col items-center space-y-7 bg-canvas px-6 pt-37.5 text-center">
+          {/* The warmth the rest of the site closes on, hinted behind the fold-in
+              headline so the brand color is felt here, not only at the end. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-16 left-1/2 -z-1 h-120 max-h-[70vh] w-120 max-w-[92vw] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,214,10,0.14),transparent_72%)]"
+          />
           <h1 className="font-display text-[clamp(42px,6.8vw,98px)] font-bold leading-[0.97] tracking-[-0.04em]">
             Take your Framer
             <br />

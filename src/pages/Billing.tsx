@@ -551,9 +551,9 @@ export default function Billing() {
         {/* An operator note: visible exactly when billing cannot work, which is
             the only time it is useful. */}
         {setup && (!checkoutReady || !webhookReady) && (
-          <section className="mx-auto mt-10 max-w-3xl rounded-[16px] border border-amber-500/30 bg-amber-500/5 p-6">
+          <section className="mx-auto mt-10 max-w-3xl rounded-[16px] border border-measure-soft/40 bg-measure-dim p-6">
             <p className="flex items-center gap-2 font-display text-[16px] font-medium">
-              <AlertTriangle className="size-4 text-amber-500" />
+              <AlertTriangle className="size-4 text-measure-soft" />
               Polar isn't fully connected yet
             </p>
             <p className="mt-2 text-[14px] leading-[1.55] text-canvas-muted">
